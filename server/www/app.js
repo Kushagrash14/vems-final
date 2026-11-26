@@ -30,8 +30,11 @@ import {versionCheckMiddleware} from "../middleware/Version-Checker/version.js";
 
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://vems-client.vercel.app",
-  "http://192.168.19.100:5173",
+  "http://43.204.124.36",
+  "http://appstore.pgel.in:2001",
+  "https://appstore.pgel.in:2001",
+  "http://appstore.pgel.in",
+  "https://appstore.pgel.in",
 ];
 
 const corsOptions = {
