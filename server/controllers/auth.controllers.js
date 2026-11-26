@@ -8,6 +8,11 @@ import { emailTemplates } from "../Templates/Emails/emailsTemplates.js";
 export const createUser = async (req, res) => {
   const {  email, password, } = req.body;
   try {
+    const admin = await User.findById(req.userId).select("isSystemAdmin role");
+    if (!admin?.isSystemAdmin) {
+      return res.status(403).json({ message: "Only system admin can create users" });
+    }
+
     const emailInLower = email.toLowerCase();
 
     const existingUser = await User.findOne({ email: emailInLower });

@@ -9,10 +9,9 @@ import {
   LockOutlined, UnlockOutlined, KeyOutlined, SearchOutlined,
   CrownOutlined, TeamOutlined, StopOutlined, CheckCircleOutlined,
 } from "@ant-design/icons";
+import { useUser } from "../../../../Global/User-Context/UserContext.jsx";
 
 const { Text } = Typography;
-
-const loggedInUser = JSON.parse(localStorage.getItem("user")) || {};
 
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -44,7 +43,7 @@ const StatusTag = ({ user }) => {
 };
 
 // ── Create User Modal ─────────────────────────────────────────────────────────
-function CreateUserModal({ open, onClose, onSave, factories }) {
+function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
   const [form] = Form.useForm();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -108,7 +107,7 @@ function CreateUserModal({ open, onClose, onSave, factories }) {
       width={580}
       destroyOnClose
     >
-      {loggedInUser.isSystemAdmin && (
+      {isSystemAdmin && (
         <div style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           background: isAdmin ? "#ede9fe" : "#f8fafc",
@@ -233,7 +232,7 @@ function CreateUserModal({ open, onClose, onSave, factories }) {
 }
 
 // ── Edit User Modal ───────────────────────────────────────────────────────────
-function EditUserModal({ user, onClose, onSave, factories }) {
+function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
 
@@ -309,7 +308,7 @@ function EditUserModal({ user, onClose, onSave, factories }) {
           </Col>
           <Col span={12}>
             <Form.Item label="Email" name="email" rules={[{ required: true, type: "email", message: "Valid email required" }]}>
-              <Input disabled={!loggedInUser.isSystemAdmin} />
+              <Input disabled={!isSystemAdmin} />
             </Form.Item>
           </Col>
           <Col span={12}>
@@ -430,6 +429,9 @@ function UserDetailModal({ user, onClose }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function ManageUsers() {
+  const { user: loggedInUser } = useUser();
+  const isSystemAdmin = !!loggedInUser?.isSystemAdmin;
+
   const [users, setUsers]               = useState([]);
   const [factories, setFactories]       = useState([]);
   const [search, setSearch]             = useState("");
@@ -592,7 +594,7 @@ export default function ManageUsers() {
             />
           </Tooltip>
           
-          {loggedInUser.isSystemAdmin && (
+          {isSystemAdmin && (
             <Tooltip title="Delete">
               <Popconfirm
                 title="Delete user?"
@@ -605,7 +607,7 @@ export default function ManageUsers() {
                 <Button 
                 size="small" 
                 danger 
-                disabled={!loggedInUser.isSystemAdmin}
+                disabled={!isSystemAdmin}
                 icon={<DeleteOutlined />} 
                 onClick={e => e.stopPropagation()}
                 style={{ background: "#fef2f2" }} 
@@ -628,8 +630,8 @@ export default function ManageUsers() {
         </div>
         <Button
           type="primary"
-          disabled={!loggedInUser.isSystemAdmin}
-          title={loggedInUser.isSystemAdmin ? "Create a new user" : "Contact to IT Admin to create a new user"}
+          disabled={!isSystemAdmin}
+          title={isSystemAdmin ? "Create a new user" : "Contact to IT Admin to create a new user"}
           icon={<PlusOutlined />}
           onClick={() => setCreateOpen(true)}
           style={{ background: "#6366f1", borderColor: "#6366f1", fontWeight: 700, height: 38, borderRadius: 9 }}
@@ -704,8 +706,8 @@ export default function ManageUsers() {
 
       {/* Modals */}
       <UserDetailModal user={selectedUser} onClose={() => setSelectedUser(null)} />
-      <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onSave={handleCreate} factories={factories} />
-      <EditUserModal user={editUser} onClose={() => setEditUser(null)} onSave={handleUpdateUser} factories={factories} />
+      <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onSave={handleCreate} factories={factories} isSystemAdmin={isSystemAdmin} />
+      <EditUserModal user={editUser} onClose={() => setEditUser(null)} onSave={handleUpdateUser} factories={factories} isSystemAdmin={isSystemAdmin} />
     </div>
   );
 }
