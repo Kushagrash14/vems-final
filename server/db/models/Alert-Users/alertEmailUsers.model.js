@@ -24,12 +24,17 @@ const alertEmailUsersSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
-    // "to" = primary recipients, "cc" = leadership / FYI copy
+    // "to" = primary, "cc" = copy, "bcc" = blind copy
     recipientType: {
         type: String,
-        enum: ["to", "cc"],
+        enum: ["to", "cc", "bcc"],
         default: "to",
         index: true,
+    },
+    // lower = earlier in To/Cc/Bcc header (line order)
+    sortOrder: {
+        type: Number,
+        default: 0,
     },
     alertTypes: {
         type: [String],

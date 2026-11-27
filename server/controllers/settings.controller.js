@@ -39,15 +39,126 @@ router.get("/alert-users", wrap(async (req, res) => {
   const users = await AlertEmailUsers
     .find(filter)
     .populate("factoryId", "name location")
-    .sort({ createdAt: -1 })
+    .sort({ recipientType: 1, sortOrder: 1, createdAt: 1 })
     .lean();
 
   ok(res, users, { total: users.length });
 }));
 
+const parseEmailList = (list = []) => {
+  const raw = Array.isArray(list) ? list.join("\n") : String(list || "");
+  const emails = raw
+    .split(/[\s,;]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const unique = [];
+  const seen = new Set();
+  for (const e of emails) {
+    if (!emailRegex.test(e)) continue;
+    if (seen.has(e)) continue;
+    seen.add(e);
+    unique.push(e);
+  }
+  return unique;
+};
+
+const nameFromEmail = (email) => {
+  const local = String(email).split("@")[0] || "User";
+  return local
+    .replace(/[._-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim() || "User";
+};
+
+// Bulk save TO / CC / BCC lists for one factory (order preserved)
+router.post("/alert-users/bulk", wrap(async (req, res) => {
+  try {
+    const { factoryId, alertSubscriptions, to = [], cc = [], bcc = [] } = req.body;
+
+    if (!factoryId) return fail(res, "factoryId is required");
+
+    const factoryExists = await factoryModel.exists({ _id: factoryId });
+    if (!factoryExists) return fail(res, "Factory not found", 404);
+
+    let subs = alertSubscriptions;
+    if (subs !== undefined) {
+      if (!Array.isArray(subs) || subs.length === 0)
+        return fail(res, "alertSubscriptions must be a non-empty array");
+      const invalidType = subs.find((t) => !ALERT_TYPES.includes(t));
+      if (invalidType) return fail(res, `Invalid alert type: ${invalidType}`);
+    } else {
+      subs = ["tripCancelled", "delay4h", "delay12h", "delay24h"];
+    }
+
+    const toList = parseEmailList(to);
+    const ccList = parseEmailList(cc);
+    const bccList = parseEmailList(bcc);
+
+    if (!toList.length && !ccList.length && !bccList.length)
+      return fail(res, "Add at least one email in TO, CC, or BCC");
+
+    const allEmails = [...toList, ...ccList, ...bccList];
+    const existing = await AlertEmailUsers.find({ factoryId }).lean();
+    const existingByEmail = new Map(existing.map((u) => [u.email, u]));
+
+    const ops = [];
+    const pushOps = (list, type) => {
+      list.forEach((email, index) => {
+        const prev = existingByEmail.get(email);
+        ops.push({
+          updateOne: {
+            filter: { factoryId, email },
+            update: {
+              $set: {
+                email,
+                factoryId,
+                recipientType: type,
+                sortOrder: index,
+                alertSubscriptions: subs,
+                name: prev?.name || nameFromEmail(email),
+                isPaused: prev?.isPaused ?? false,
+              },
+            },
+            upsert: true,
+          },
+        });
+      });
+    };
+
+    pushOps(toList, "to");
+    pushOps(ccList, "cc");
+    pushOps(bccList, "bcc");
+
+    if (ops.length) await AlertEmailUsers.bulkWrite(ops);
+
+    // Remove emails for this factory that are no longer in any list
+    await AlertEmailUsers.deleteMany({
+      factoryId,
+      email: { $nin: allEmails },
+    });
+
+    const users = await AlertEmailUsers
+      .find({ factoryId })
+      .populate("factoryId", "name location")
+      .sort({ recipientType: 1, sortOrder: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: users,
+      meta: { to: toList.length, cc: ccList.length, bcc: bccList.length },
+      message: "Plant recipients saved",
+    });
+  } catch (error) {
+    console.error("Error bulk saving alert recipients:", error);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+}));
+
 router.post("/alert-users", wrap(async (req, res) => {
   try {
-    const { name, email, factoryId, alertSubscriptions, alertInterval, recipientType } = req.body;
+    const { name, email, factoryId, alertSubscriptions, alertInterval, recipientType, sortOrder } = req.body;
 
     if (!name || !email || !factoryId)
       return fail(res, "name, email, and factoryId are required");
@@ -56,8 +167,8 @@ router.post("/alert-users", wrap(async (req, res) => {
     if (!emailRegex.test(email))
       return fail(res, "Invalid email format");
 
-    if (recipientType !== undefined && !["to", "cc"].includes(recipientType))
-      return fail(res, "recipientType must be 'to' or 'cc'");
+    if (recipientType !== undefined && !["to", "cc", "bcc"].includes(recipientType))
+      return fail(res, "recipientType must be 'to', 'cc', or 'bcc'");
 
     if (alertSubscriptions !== undefined) {
       if (!Array.isArray(alertSubscriptions) || alertSubscriptions.length === 0)
@@ -79,7 +190,8 @@ router.post("/alert-users", wrap(async (req, res) => {
       name,
       email: email.toLowerCase().trim(),
       factoryId,
-      recipientType: recipientType === "cc" ? "cc" : "to",
+      recipientType: ["cc", "bcc"].includes(recipientType) ? recipientType : "to",
+      sortOrder: Number.isFinite(Number(sortOrder)) ? Number(sortOrder) : 0,
       ...(alertSubscriptions !== undefined && { alertSubscriptions }),
     });
 
@@ -126,7 +238,7 @@ router.get("/alert-users/:id", wrap(async (req, res) => {
 
 router.patch("/alert-users/:id", wrap(async (req, res) => {
   try {
-    const allowed = ["name", "email", "factoryId", "isPaused", "alertSubscriptions", "alertInterval", "recipientType"];
+    const allowed = ["name", "email", "factoryId", "isPaused", "alertSubscriptions", "alertInterval", "recipientType", "sortOrder"];
     const updates = Object.fromEntries(
       Object.entries(req.body).filter(([k]) => allowed.includes(k))
     );
@@ -138,8 +250,11 @@ router.patch("/alert-users/:id", wrap(async (req, res) => {
       updates.email = updates.email.toLowerCase().trim();
     }
 
-    if (updates.recipientType !== undefined && !["to", "cc"].includes(updates.recipientType))
-      return res.status(400).json({ success: false, message: "recipientType must be 'to' or 'cc'" });
+    if (updates.recipientType !== undefined && !["to", "cc", "bcc"].includes(updates.recipientType))
+      return res.status(400).json({ success: false, message: "recipientType must be 'to', 'cc', or 'bcc'" });
+
+    if (updates.sortOrder !== undefined)
+      updates.sortOrder = Number(updates.sortOrder) || 0;
 
     if (updates.factoryId) {
       const factoryExists = await factoryModel.exists({ _id: updates.factoryId });

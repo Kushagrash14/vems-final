@@ -14,7 +14,7 @@ const TEMPLATE_MAP = {
   [ALERT_TYPES.TRIP_DELAYED]: delayedTripsTemplate,
 };
 
-export const alertMailSender = async ({ to, alertType, payload, cc, priority = "medium" }) => {
+export const alertMailSender = async ({ to, alertType, payload, cc, bcc, priority = "medium" }) => {
   try {
     const templateFn = TEMPLATE_MAP[alertType];
     
@@ -29,7 +29,8 @@ export const alertMailSender = async ({ to, alertType, payload, cc, priority = "
     const mailOptions = {
       from:     `"PG Group - VEMS Trip Alerts" <${process.env.NODE_MAILER_USER}>`,
       to,
-      ...(cc && { cc }),
+      ...(cc && (Array.isArray(cc) ? cc.length : cc) ? { cc } : {}),
+      ...(bcc && (Array.isArray(bcc) ? bcc.length : bcc) ? { bcc } : {}),
       subject:  `ALERT: ${subject}`,
       html,
       headers: {

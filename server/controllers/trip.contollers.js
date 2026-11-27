@@ -1876,21 +1876,27 @@ export const cancelTrip = asyncHandler( async (req, res) => {
       factoryId: updatedTrip.destinationFactoryId,
       isPaused: false,
       alertSubscriptions: "tripCancelled"
-    }).lean();
+    })
+      .sort({ sortOrder: 1, createdAt: 1 })
+      .lean();
 
-    // 2. Split TO vs CC, send one mail
+    // 2. Split TO / CC / BCC (order preserved), send one mail
     if (alertUsers.length > 0) {
-      const toUsers = alertUsers.filter((u) => (u.recipientType || "to") !== "cc");
+      const toUsers = alertUsers.filter((u) => (u.recipientType || "to") === "to");
       const ccUsers = alertUsers.filter((u) => u.recipientType === "cc");
+      const bccUsers = alertUsers.filter((u) => u.recipientType === "bcc");
       const toEmails = toUsers.map((u) => u.email);
       const ccEmails = ccUsers.map((u) => u.email);
-      const finalTo = toEmails.length ? toEmails : ccEmails;
+      const bccEmails = bccUsers.map((u) => u.email);
+      const finalTo = toEmails.length ? toEmails : (ccEmails.length ? ccEmails : bccEmails);
       const finalCc = toEmails.length ? ccEmails : [];
+      const finalBcc = (toEmails.length || ccEmails.length) ? bccEmails : [];
 
       if (finalTo.length) {
         const mailResult = await alertMailSender({
           to: finalTo,
           ...(finalCc.length ? { cc: finalCc } : {}),
+          ...(finalBcc.length ? { bcc: finalBcc } : {}),
           alertType: ALERT_TYPES.TRIP_CANCELLED,
           payload: {
             trip: updatedTrip,

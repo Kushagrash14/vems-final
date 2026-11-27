@@ -109,7 +109,9 @@ async function sendAlertsForLevel(level, trips) {
     factoryId: { $in: objectFactoryIds },
     isPaused: false,
     alertSubscriptions: subscription,
-  }).populate("factoryId", "name");
+  })
+    .populate("factoryId", "name")
+    .sort({ sortOrder: 1, createdAt: 1 });
 
   const successfulTripIds = [];
 
@@ -121,22 +123,30 @@ async function sendAlertsForLevel(level, trips) {
       continue
     };
 
-    const toEmails = factoryRecipients
-      .filter((r) => (r.recipientType || "to") !== "cc")
+    const sorted = [...factoryRecipients].sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    );
+    const toEmails = sorted
+      .filter((r) => (r.recipientType || "to") === "to")
       .map((r) => r.email);
-    const ccEmails = factoryRecipients
+    const ccEmails = sorted
       .filter((r) => r.recipientType === "cc")
       .map((r) => r.email);
+    const bccEmails = sorted
+      .filter((r) => r.recipientType === "bcc")
+      .map((r) => r.email);
 
-    // Need at least one TO; if only CC configured, promote CC to TO
-    const finalTo = toEmails.length ? toEmails : ccEmails;
+    // Need at least one TO; if only CC/BCC configured, promote CC then BCC
+    const finalTo = toEmails.length ? toEmails : (ccEmails.length ? ccEmails : bccEmails);
     const finalCc = toEmails.length ? ccEmails : [];
+    const finalBcc = (toEmails.length || ccEmails.length) ? bccEmails : [];
 
     if (!finalTo.length) continue;
 
     const result = await alertMailSender({
       to: finalTo,
       ...(finalCc.length ? { cc: finalCc } : {}),
+      ...(finalBcc.length ? { bcc: finalBcc } : {}),
       alertType: ALERT_TYPES.TRIP_DELAYED,
       priority: level === 3 ? "high" : "medium",
       payload: {

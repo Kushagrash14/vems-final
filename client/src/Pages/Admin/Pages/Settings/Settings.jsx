@@ -38,7 +38,321 @@ const ALERT_SUBSCRIPTION_OPTIONS = [
   { label: "Vehicle Exit",   value: "vehicleExit" },
 ];
 
-// ─── Add / Edit Alert User Modal ──────────────────────────────────────────────
+const DEFAULT_ALERT_SUBS = ["tripCancelled", "delay4h", "delay12h", "delay24h"];
+
+const parseEmailsOrdered = (text) => {
+  const emails = String(text || "")
+    .split(/[\s,;]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const out = [];
+  const seen = new Set();
+  for (const e of emails) {
+    if (!emailRegex.test(e) || seen.has(e)) continue;
+    seen.add(e);
+    out.push(e);
+  }
+  return out;
+};
+
+const emailsToText = (list = []) => list.join(", ");
+
+function DraggableEmailList({ title, hint, emails, setEmails, listKey, onDropEmail, color }) {
+  const [dragIndex, setDragIndex] = useState(null);
+
+  const moveWithin = (from, to) => {
+    if (from === to || from == null || to == null) return;
+    setEmails((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <Text strong style={{ display: "block", marginBottom: 6 }}>{title}</Text>
+      <Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 8 }}>{hint}</Text>
+      <div
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const email = e.dataTransfer.getData("text/email");
+          const fromList = e.dataTransfer.getData("text/list");
+          if (email) onDropEmail?.(email, fromList, listKey);
+        }}
+        style={{
+          minHeight: 72,
+          border: `1.5px dashed ${color}`,
+          borderRadius: 10,
+          padding: 10,
+          background: "#FAFBFC",
+        }}
+      >
+        {!emails.length && (
+          <Text type="secondary" style={{ fontSize: 12 }}>Drop emails here or type below…</Text>
+        )}
+        <Space size={[6, 6]} wrap>
+          {emails.map((email, index) => (
+            <Tag
+              key={`${listKey}-${email}`}
+              draggable
+              closable
+              color={color === "#7C3AED" ? "purple" : color === "#64748B" ? "default" : "blue"}
+              onClose={(e) => {
+                e.preventDefault();
+                setEmails((prev) => prev.filter((x) => x !== email));
+              }}
+              onDragStart={(e) => {
+                setDragIndex(index);
+                e.dataTransfer.setData("text/email", email);
+                e.dataTransfer.setData("text/list", listKey);
+                e.dataTransfer.setData("text/index", String(index));
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const fromList = e.dataTransfer.getData("text/list");
+                const fromIndex = Number(e.dataTransfer.getData("text/index"));
+                const dragged = e.dataTransfer.getData("text/email");
+                if (fromList === listKey) {
+                  moveWithin(fromIndex, index);
+                } else if (dragged) {
+                  onDropEmail?.(dragged, fromList, listKey, index);
+                }
+              }}
+              style={{ cursor: "grab", userSelect: "none", marginInlineEnd: 0 }}
+            >
+              {index + 1}. {email}
+            </Tag>
+          ))}
+        </Space>
+      </div>
+      {dragIndex !== null && null}
+    </div>
+  );
+}
+
+// ─── Plant TO / CC / BCC editor (bulk) ────────────────────────────────────────
+function PlantRecipientsModal({ open, factories, users, initialFactoryId, onSaved, onClose }) {
+  const [factoryId, setFactoryId] = useState(null);
+  const [subs, setSubs] = useState(DEFAULT_ALERT_SUBS);
+  const [toList, setToList] = useState([]);
+  const [ccList, setCcList] = useState([]);
+  const [bccList, setBccList] = useState([]);
+  const [toText, setToText] = useState("");
+  const [ccText, setCcText] = useState("");
+  const [bccText, setBccText] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const loadFactory = (fid) => {
+    setFactoryId(fid);
+    if (!fid) {
+      setToList([]); setCcList([]); setBccList([]);
+      setToText(""); setCcText(""); setBccText("");
+      return;
+    }
+    const rows = users.filter((u) => {
+      const id = typeof u.factoryId === "object" ? u.factoryId?._id : u.factoryId;
+      return id === fid;
+    });
+    const sorted = [...rows].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const to = sorted.filter((u) => (u.recipientType || "to") === "to").map((u) => u.email);
+    const cc = sorted.filter((u) => u.recipientType === "cc").map((u) => u.email);
+    const bcc = sorted.filter((u) => u.recipientType === "bcc").map((u) => u.email);
+    setToList(to); setCcList(cc); setBccList(bcc);
+    setToText(emailsToText(to)); setCcText(emailsToText(cc)); setBccText(emailsToText(bcc));
+    const firstSubs = sorted[0]?.alertSubscriptions;
+    if (firstSubs?.length) setSubs(firstSubs);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    loadFactory(initialFactoryId || null);
+  }, [open, initialFactoryId, users]);
+
+  const syncTextToLists = () => {
+    setToList(parseEmailsOrdered(toText));
+    setCcList(parseEmailsOrdered(ccText));
+    setBccList(parseEmailsOrdered(bccText));
+  };
+
+  const onDropEmail = (email, fromList, toListKey, atIndex) => {
+    if (!email || fromList === toListKey) return;
+    const setters = { to: setToList, cc: setCcList, bcc: setBccList };
+    const fromSet = setters[fromList];
+    const toSet = setters[toListKey];
+    if (!fromSet || !toSet) return;
+
+    fromSet((prev) => prev.filter((e) => e !== email));
+    toSet((prev) => {
+      const without = prev.filter((e) => e !== email);
+      if (Number.isInteger(atIndex)) {
+        const next = [...without];
+        next.splice(Math.min(atIndex, next.length), 0, email);
+        return next;
+      }
+      return [...without, email];
+    });
+  };
+
+  useEffect(() => { setToText(emailsToText(toList)); }, [toList]);
+  useEffect(() => { setCcText(emailsToText(ccList)); }, [ccList]);
+  useEffect(() => { setBccText(emailsToText(bccList)); }, [bccList]);
+
+  const handleSave = async () => {
+    if (!factoryId) return message.error("Select a factory");
+    const to = parseEmailsOrdered(toText);
+    const cc = parseEmailsOrdered(ccText);
+    const bcc = parseEmailsOrdered(bccText);
+    if (!to.length && !cc.length && !bcc.length) return message.error("Add at least one email");
+    if (!subs.length) return message.error("Select at least one alert subscription");
+
+    setLoading(true);
+    try {
+      const res = await api.post("/settings/alert-users/bulk", {
+        factoryId,
+        alertSubscriptions: subs,
+        to,
+        cc,
+        bcc,
+      });
+      message.success("Plant TO / CC / BCC saved (order preserved)");
+      onSaved?.(res.data.data || []);
+      onClose?.();
+    } catch (error) {
+      message.error(error.response?.data?.message || "Failed to save recipients");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      footer={null}
+      title={
+        <Space>
+          <MailOutlined style={{ color: "#0F766E" }} />
+          <span>Recipients for Plant (TO / CC / BCC)</span>
+        </Space>
+      }
+      width={720}
+      destroyOnClose
+    >
+      <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
+        Enter comma or newline separated emails. First email in the list goes first in the mail header. Drag chips between TO / CC / BCC.
+      </Text>
+
+      <Form layout="vertical">
+        <Form.Item label="Factory" required>
+          <Select
+            placeholder="Select a factory…"
+            size="large"
+            showSearch
+            optionFilterProp="children"
+            value={factoryId}
+            onChange={loadFactory}
+          >
+            {factories.map((f) => (
+              <Option key={f._id} value={f._id}>
+                <Space>
+                  <ShopOutlined style={{ color: "#94A3B8" }} />
+                  <span>{f.name}</span>
+                  {f.location && <Text type="secondary" style={{ fontSize: 12 }}>— {f.location}</Text>}
+                </Space>
+              </Option>
+            ))}
+          </Select>
+        </Form.Item>
+
+        <Form.Item label="Alert Subscriptions" required>
+          <Select
+            mode="multiple"
+            size="large"
+            value={subs}
+            onChange={setSubs}
+            options={ALERT_SUBSCRIPTION_OPTIONS}
+            placeholder="Select alert types…"
+          />
+        </Form.Item>
+
+        <Card size="small" style={{ marginBottom: 12, borderColor: "#E2E8F0" }}>
+          <Text strong>Recipients for this Plant</Text>
+          <Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 12 }}>
+            Line / comma order = send order. Drag chips to move TO ↔ CC ↔ BCC.
+          </Text>
+
+          <DraggableEmailList
+            title="Primary Recipients (TO) *"
+            hint={`Current parsed count: ${toList.length} recipient(s)`}
+            emails={toList}
+            setEmails={setToList}
+            listKey="to"
+            color="#2563EB"
+            onDropEmail={onDropEmail}
+          />
+          <Input.TextArea
+            rows={3}
+            value={toText}
+            onChange={(e) => setToText(e.target.value)}
+            onBlur={() => setToList(parseEmailsOrdered(toText))}
+            placeholder="satinder@pgel.in, shailendra@pgel.in"
+            style={{ marginBottom: 16 }}
+          />
+
+          <DraggableEmailList
+            title="Copy Recipients (CC)"
+            hint={`Current parsed count: ${ccList.length} recipient(s)`}
+            emails={ccList}
+            setEmails={setCcList}
+            listKey="cc"
+            color="#7C3AED"
+            onDropEmail={onDropEmail}
+          />
+          <Input.TextArea
+            rows={3}
+            value={ccText}
+            onChange={(e) => setCcText(e.target.value)}
+            onBlur={() => setCcList(parseEmailsOrdered(ccText))}
+            placeholder="naresh@pgel.in, dhruv@pgel.in"
+            style={{ marginBottom: 16 }}
+          />
+
+          <DraggableEmailList
+            title="Blind Copy (BCC)"
+            hint={`Current parsed count: ${bccList.length} recipient(s)`}
+            emails={bccList}
+            setEmails={setBccList}
+            listKey="bcc"
+            color="#64748B"
+            onDropEmail={onDropEmail}
+          />
+          <Input.TextArea
+            rows={2}
+            value={bccText}
+            onChange={(e) => setBccText(e.target.value)}
+            onBlur={() => setBccList(parseEmailsOrdered(bccText))}
+            placeholder="e.g. audit.log@pgel.in"
+          />
+        </Card>
+
+        <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="primary" loading={loading} icon={<PlusOutlined />} onClick={() => { syncTextToLists(); handleSave(); }}>
+            Save Plant Recipients
+          </Button>
+        </Space>
+      </Form>
+    </Modal>
+  );
+}
+
+// ─── Add / Edit single Alert User Modal (legacy / quick add) ──────────────────
 function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose }) {
   const [form]    = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -51,7 +365,7 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
         name: initialValues.name,
         email: initialValues.email,
         factoryId: typeof initialValues.factoryId === "object" ? initialValues.factoryId?._id : initialValues.factoryId,
-        recipientType: initialValues.recipientType === "cc" ? "cc" : "to",
+        recipientType: ["cc", "bcc"].includes(initialValues.recipientType) ? initialValues.recipientType : "to",
         alertSubscriptions: initialValues.alertSubscriptions ?? ["tripCancelled"],
       });
     } else {
@@ -95,7 +409,7 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
       destroyOnClose
     >
       <Text type="secondary" style={{ display: "block", marginBottom: 24 }}>
-        This user will receive automated system alert emails for the selected alert types.
+        Quick single-user add. Prefer &quot;Manage Plant TO/CC&quot; for bulk lists.
       </Text>
 
       <Form
@@ -103,50 +417,30 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
         layout="vertical"
         onFinish={handleFinish}
         requiredMark={false}
-        initialValues={{ alertTypes: ["tripCancelled"], alertInterval: 15, recipientType: "to" }}
+        initialValues={{ alertSubscriptions: ["tripCancelled"], recipientType: "to" }}
       >
-        <Form.Item
-          name="name"
-          label="Full Name"
-          rules={[{ required: true, message: "Name is required" }]}
-        >
+        <Form.Item name="name" label="Full Name" rules={[{ required: true, message: "Name is required" }]}>
           <Input prefix={<UserOutlined />} placeholder="e.g. Ravi Sharma" size="large" />
         </Form.Item>
 
         <Form.Item
           name="email"
           label="Email Address"
-          rules={[
-            { required: true, message: "Email is required" },
-            { type: "email",  message: "Enter a valid email" },
-          ]}
+          rules={[{ required: true, message: "Email is required" }, { type: "email", message: "Enter a valid email" }]}
         >
           <Input prefix={<MailOutlined />} placeholder="e.g. ravi@company.com" size="large" />
         </Form.Item>
 
-        <Form.Item
-          name="recipientType"
-          label="Mail Type (To / CC)"
-          rules={[{ required: true, message: "Select To or CC" }]}
-          tooltip="TO = primary recipients. CC = leadership / senior copy."
-        >
-          <Select size="large" placeholder="Select To or CC…">
-            <Option value="to">TO — Primary recipient</Option>
-            <Option value="cc">CC — Copy (seniors / HODs)</Option>
+        <Form.Item name="recipientType" label="Mail Type" rules={[{ required: true }]}>
+          <Select size="large">
+            <Option value="to">TO — Primary</Option>
+            <Option value="cc">CC — Copy</Option>
+            <Option value="bcc">BCC — Blind copy</Option>
           </Select>
         </Form.Item>
 
-        <Form.Item
-          name="factoryId"
-          label="Factory"
-          rules={[{ required: true, message: "Please select a factory" }]}
-        >
-          <Select
-            placeholder="Select a factory…"
-            size="large"
-            showSearch
-            optionFilterProp="children"
-          >
+        <Form.Item name="factoryId" label="Factory" rules={[{ required: true, message: "Please select a factory" }]}>
+          <Select placeholder="Select a factory…" size="large" showSearch optionFilterProp="children">
             {factories.map(f => (
               <Option key={f._id} value={f._id}>
                 <Space>
@@ -159,17 +453,8 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
           </Select>
         </Form.Item>
 
-        <Form.Item
-          name="alertSubscriptions"
-          label="Alert Subscriptions"
-          rules={[{ required: true, message: "Select at least one subscription" }]}
-        >
-          <Select
-            mode="multiple"
-            placeholder="Select alert subscriptions…"
-            size="large"
-            options={ALERT_SUBSCRIPTION_OPTIONS}
-          />
+        <Form.Item name="alertSubscriptions" label="Alert Subscriptions" rules={[{ required: true, message: "Select at least one subscription" }]}>
+          <Select mode="multiple" placeholder="Select alert subscriptions…" size="large" options={ALERT_SUBSCRIPTION_OPTIONS} />
         </Form.Item>
 
         <Divider style={{ margin: "16px 0" }} />
@@ -193,6 +478,7 @@ function AlertsSection() {
   const [factories,   setFactories]   = useState([]);
   const [loadingData, setLoadingData] = useState(true);
   const [modalState,  setModalState]  = useState({ open: false, mode: "add", record: null });
+  const [plantModalOpen, setPlantModalOpen] = useState(false);
   const [filterFac,   setFilterFac]   = useState("all");
   const [updateLoading, setupdateLoading] = useState(false);
 
@@ -307,7 +593,7 @@ function AlertsSection() {
       key: "recipientType",
       width: 90,
       render: (type) => (
-        <Tag color={type === "cc" ? "purple" : "geekblue"}>
+        <Tag color={type === "cc" ? "purple" : type === "bcc" ? "default" : "geekblue"}>
           {(type || "to").toUpperCase()}
         </Tag>
       ),
@@ -410,21 +696,40 @@ function AlertsSection() {
         onClose={() => setModalState({ open: false, mode: "add", record: null })}
       />
 
+      <PlantRecipientsModal
+        open={plantModalOpen}
+        factories={factories}
+        users={users}
+        initialFactoryId={filterFac !== "all" ? filterFac : null}
+        onSaved={(list) => {
+          // Refresh full list after plant sync
+          api.get("/settings/alert-users")
+            .then((usersRes) => setUsers(Array.isArray(usersRes.data.data) ? usersRes.data.data : []))
+            .catch(() => setUsers(Array.isArray(list) ? list : users));
+        }}
+        onClose={() => setPlantModalOpen(false)}
+      />
+
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, gap: 12, flexWrap: "wrap" }}>
         <div>
           <Title level={4} style={{ margin: 0 }}>Alert Recipients</Title>
           <Text style={{ fontSize: 14, color: "#FF5722" }}>
-            Users will receive automated alert emails for the selected alert types at the factory.
+            Use Manage Plant TO/CC for bulk emails. Order in list = order in mail.
           </Text>
         </div>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => setModalState({ open: true, mode: "add", record: null })}
-        >
-          Add Alert User
-        </Button>
+        <Space wrap>
+          <Button icon={<PlusOutlined />} onClick={() => setModalState({ open: true, mode: "add", record: null })}>
+            Quick Add One
+          </Button>
+          <Button
+            type="primary"
+            icon={<MailOutlined />}
+            onClick={() => setPlantModalOpen(true)}
+          >
+            Manage Plant TO/CC
+          </Button>
+        </Space>
       </div>
 
       {/* Stats */}
