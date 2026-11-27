@@ -154,17 +154,18 @@ export const verifyOtp = async (req, res) => {
 
     const isProduction = process.env.SERVER_ENV === "production";
 
-    // Set cookie
-    res.clearCookie("token", {
+    // sameSite: "lax" — same domain proxy (appstore.pgel.in:2001). "none" breaks some browsers on custom ports.
+    const cookieOpts = {
       httpOnly: true,
       secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-    });
+      sameSite: "lax",
+      path: "/",
+    };
+
+    res.clearCookie("token", cookieOpts);
 
     res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
+      ...cookieOpts,
       maxAge: 24 * 60 * 60 * 1000,
     });
 
@@ -228,7 +229,8 @@ export const logoutUser = (req, res) => {
   res.clearCookie("token", {
     httpOnly: true,
     secure: process.env.SERVER_ENV === "production",
-    sameSite: process.env.SERVER_ENV === "production" ? "none" : "strict",
+    sameSite: "lax",
+    path: "/",
   });
 
   return res.json({ message: "Logged out successfully" });
