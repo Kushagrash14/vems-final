@@ -1878,15 +1878,23 @@ export const cancelTrip = asyncHandler( async (req, res) => {
       alertSubscriptions: "tripCancelled"
     }).lean();
 
-    // 2. Send to each user (or pass all emails at once if your mailer supports it)
+    // 2. Split TO vs CC, send one mail
     if (alertUsers.length > 0) {
-      const mailPromises = alertUsers.map(alertUser =>
-        alertMailSender({
-          to: alertUser.email,
+      const toUsers = alertUsers.filter((u) => (u.recipientType || "to") !== "cc");
+      const ccUsers = alertUsers.filter((u) => u.recipientType === "cc");
+      const toEmails = toUsers.map((u) => u.email);
+      const ccEmails = ccUsers.map((u) => u.email);
+      const finalTo = toEmails.length ? toEmails : ccEmails;
+      const finalCc = toEmails.length ? ccEmails : [];
+
+      if (finalTo.length) {
+        const mailResult = await alertMailSender({
+          to: finalTo,
+          ...(finalCc.length ? { cc: finalCc } : {}),
           alertType: ALERT_TYPES.TRIP_CANCELLED,
           payload: {
             trip: updatedTrip,
-            recipientName: alertUser.name,
+            recipientName: toUsers[0]?.name || ccUsers[0]?.name || "Team",
             reason: updatedTrip.reason,
             cancelledBy: user?.email || "system",
             driverName: trip.driverId?.driverName || "",
@@ -1900,19 +1908,14 @@ export const cancelTrip = asyncHandler( async (req, res) => {
             sourceFactoryLocation: trip.sourceFactoryId?.location || "",
             destinationFactoryLocation: trip.destinationFactoryId?.location || "",
           }
-        })
-      );
+        });
 
-      const mailResults = await Promise.allSettled(mailPromises);
-      
-      // Log any failures without crashing the response
-      mailResults.forEach((result, i) => {
-        if (result.status === "rejected") {
-          console.error(`Mail failed for ${alertUsers[i].email}:`, result.reason);
+        if (!mailResult.success) {
+          console.error(`Cancel alert mail failed:`, mailResult.error);
         } else {
-          console.log(`Mail sent to ${alertUsers[i].email}`);
+          console.log(`Cancel alert mailed to=${finalTo.join(",")} cc=${finalCc.join(",")}`);
         }
-      });
+      }
     }
 
 

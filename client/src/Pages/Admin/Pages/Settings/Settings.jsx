@@ -51,10 +51,12 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
         name: initialValues.name,
         email: initialValues.email,
         factoryId: typeof initialValues.factoryId === "object" ? initialValues.factoryId?._id : initialValues.factoryId,
+        recipientType: initialValues.recipientType === "cc" ? "cc" : "to",
         alertSubscriptions: initialValues.alertSubscriptions ?? ["tripCancelled"],
       });
     } else {
       form.resetFields();
+      form.setFieldsValue({ recipientType: "to", alertSubscriptions: ["tripCancelled"] });
     }
   }, [open, isEdit, initialValues, form]);
 
@@ -101,7 +103,7 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
         layout="vertical"
         onFinish={handleFinish}
         requiredMark={false}
-        initialValues={{ alertTypes: ["tripCancelled"], alertInterval: 15 }}
+        initialValues={{ alertTypes: ["tripCancelled"], alertInterval: 15, recipientType: "to" }}
       >
         <Form.Item
           name="name"
@@ -120,6 +122,18 @@ function AlertUserModal({ open, mode, factories, initialValues, onSave, onClose 
           ]}
         >
           <Input prefix={<MailOutlined />} placeholder="e.g. ravi@company.com" size="large" />
+        </Form.Item>
+
+        <Form.Item
+          name="recipientType"
+          label="Mail Type (To / CC)"
+          rules={[{ required: true, message: "Select To or CC" }]}
+          tooltip="TO = primary recipients. CC = leadership / senior copy."
+        >
+          <Select size="large" placeholder="Select To or CC…">
+            <Option value="to">TO — Primary recipient</Option>
+            <Option value="cc">CC — Copy (seniors / HODs)</Option>
+          </Select>
         </Form.Item>
 
         <Form.Item
@@ -288,6 +302,17 @@ function AlertsSection() {
       },
     },
     {
+      title: "To / CC",
+      dataIndex: "recipientType",
+      key: "recipientType",
+      width: 90,
+      render: (type) => (
+        <Tag color={type === "cc" ? "purple" : "geekblue"}>
+          {(type || "to").toUpperCase()}
+        </Tag>
+      ),
+    },
+    {
       title: "Subscriptions",
       dataIndex: "alertSubscriptions",
       key: "alertSubscriptions",
@@ -301,7 +326,6 @@ function AlertsSection() {
         </Space>
       ),
     },
-    // "Interval" column removed
     {
       title: "Status",
       dataIndex: "isPaused",

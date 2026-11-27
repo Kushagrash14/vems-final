@@ -24,6 +24,13 @@ const alertEmailUsersSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    // "to" = primary recipients, "cc" = leadership / FYI copy
+    recipientType: {
+        type: String,
+        enum: ["to", "cc"],
+        default: "to",
+        index: true,
+    },
     alertTypes: {
         type: [String],
         enum: ["tripCancelled", "delayTrips", "vehicleEntry", "vehicleExit"],

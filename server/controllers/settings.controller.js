@@ -47,7 +47,7 @@ router.get("/alert-users", wrap(async (req, res) => {
 
 router.post("/alert-users", wrap(async (req, res) => {
   try {
-    const { name, email, factoryId, alertSubscriptions, alertInterval } = req.body;
+    const { name, email, factoryId, alertSubscriptions, alertInterval, recipientType } = req.body;
 
     if (!name || !email || !factoryId)
       return fail(res, "name, email, and factoryId are required");
@@ -55,6 +55,9 @@ router.post("/alert-users", wrap(async (req, res) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email))
       return fail(res, "Invalid email format");
+
+    if (recipientType !== undefined && !["to", "cc"].includes(recipientType))
+      return fail(res, "recipientType must be 'to' or 'cc'");
 
     if (alertSubscriptions !== undefined) {
       if (!Array.isArray(alertSubscriptions) || alertSubscriptions.length === 0)
@@ -76,6 +79,7 @@ router.post("/alert-users", wrap(async (req, res) => {
       name,
       email: email.toLowerCase().trim(),
       factoryId,
+      recipientType: recipientType === "cc" ? "cc" : "to",
       ...(alertSubscriptions !== undefined && { alertSubscriptions }),
     });
 
@@ -122,7 +126,7 @@ router.get("/alert-users/:id", wrap(async (req, res) => {
 
 router.patch("/alert-users/:id", wrap(async (req, res) => {
   try {
-    const allowed = ["name", "email", "factoryId", "isPaused", "alertSubscriptions", "alertInterval"];
+    const allowed = ["name", "email", "factoryId", "isPaused", "alertSubscriptions", "alertInterval", "recipientType"];
     const updates = Object.fromEntries(
       Object.entries(req.body).filter(([k]) => allowed.includes(k))
     );
@@ -133,6 +137,9 @@ router.patch("/alert-users/:id", wrap(async (req, res) => {
         return res.status(400).json({ success: false, message: "Invalid email format" });
       updates.email = updates.email.toLowerCase().trim();
     }
+
+    if (updates.recipientType !== undefined && !["to", "cc"].includes(updates.recipientType))
+      return res.status(400).json({ success: false, message: "recipientType must be 'to' or 'cc'" });
 
     if (updates.factoryId) {
       const factoryExists = await factoryModel.exists({ _id: updates.factoryId });

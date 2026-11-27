@@ -121,8 +121,22 @@ async function sendAlertsForLevel(level, trips) {
       continue
     };
 
+    const toEmails = factoryRecipients
+      .filter((r) => (r.recipientType || "to") !== "cc")
+      .map((r) => r.email);
+    const ccEmails = factoryRecipients
+      .filter((r) => r.recipientType === "cc")
+      .map((r) => r.email);
+
+    // Need at least one TO; if only CC configured, promote CC to TO
+    const finalTo = toEmails.length ? toEmails : ccEmails;
+    const finalCc = toEmails.length ? ccEmails : [];
+
+    if (!finalTo.length) continue;
+
     const result = await alertMailSender({
-      to: factoryRecipients.map(r => r.email),
+      to: finalTo,
+      ...(finalCc.length ? { cc: finalCc } : {}),
       alertType: ALERT_TYPES.TRIP_DELAYED,
       priority: level === 3 ? "high" : "medium",
       payload: {
