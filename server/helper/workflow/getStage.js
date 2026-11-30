@@ -192,11 +192,22 @@ function getStage(trip, user) {
     return STAGES.SELECT_NEXT_LOCATION;
   }
 
-  // if (!isIntraPlant && tripState === "ACTIVE" && type === "internal_transfer" && location === "inside_factory" && (userFactoryId === String(typeof currentFactoryId === "object" ? currentFactoryId?._id : currentFactoryId)) ) {
-  //   return STAGES.READY_FOR_DISPATCH_CHECKOUT;
-  // }
+  // After route-change while still inside origin factory: Gate must checkout/exit.
+  // (Previously loadStatus "loaded" + status ROUTE_CHANGED matched no stage → no buttons.)
+  const atCurrentFactory =
+    userFactoryId === String(typeof currentFactoryId === "object" ? currentFactoryId?._id : currentFactoryId);
 
-  if (!isIntraPlant && tripState === "ACTIVE" && loadStatus === "pending" && type === "internal_transfer" && location === "inside_factory" && (userFactoryId === String(typeof currentFactoryId === "object" ? currentFactoryId?._id : currentFactoryId)) ) {
+  if (
+    !isIntraPlant &&
+    tripState === "ACTIVE" &&
+    location === "inside_factory" &&
+    status === "ROUTE_CHANGED" &&
+    atCurrentFactory
+  ) {
+    return STAGES.READY_FOR_DISPATCH_CHECKOUT;
+  }
+
+  if (!isIntraPlant && tripState === "ACTIVE" && loadStatus === "pending" && type === "internal_transfer" && location === "inside_factory" && atCurrentFactory) {
     return STAGES.READY_FOR_DISPATCH_CHECKOUT;
   }
 
