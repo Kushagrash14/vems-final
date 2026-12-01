@@ -219,7 +219,7 @@ function NavControls({ dateRange, onDateRangeChange, location, onLocationChange,
     
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: compact ? "nowrap" : "wrap" }}>
-    {currentPage !== "executiveDashboard" && (
+    {currentPage !== "executiveDashboard" && currentPage !== "meetingMode" && (
       <>
       <span style={s.label}>Period</span>
       <RangePicker
@@ -251,7 +251,7 @@ function NavControls({ dateRange, onDateRangeChange, location, onLocationChange,
           <Input value={location} readOnly style={{ width: 130 }} />
       )}
 
-      {currentPage !== "executiveDashboard" && (
+      {currentPage !== "executiveDashboard" && currentPage !== "meetingMode" && (
         <Select
           placeholder={<span style={{ display: "flex", alignItems: "center", gap: 4 }}><BankOutlined /> Factory</span>}
           options={factories}

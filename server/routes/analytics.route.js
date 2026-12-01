@@ -8,7 +8,8 @@ import {
     getTransporterCustomerTrend, 
     getVehiclePerformanceTable,
     getExecutiveDashboardSummary, 
-    getFactoryVehicleDetails, 
+    getFactoryVehicleDetails,
+    getMeetingModeSummary,
     getVehicleSummary,
     getVehicleUsage,
     getVehicleTripTypeSplit,
@@ -40,6 +41,7 @@ router.get("/vehicle-search",               vehicleSearch);
 router.get("/executive-dashboard/download", downloadExecutiveDashboardExcel);
 router.get("/executive-dashboard/:factoryId/:metricKey", getFactoryVehicleDetails);
 router.get("/executive-dashboard/:location",          getExecutiveDashboardSummary);
+router.get("/meeting-mode/:location",                 getMeetingModeSummary);
 
 
 

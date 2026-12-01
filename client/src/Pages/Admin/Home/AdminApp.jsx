@@ -11,6 +11,7 @@ import Settings from "../Pages/Settings/Settings";
 import TripFinderPage from "../components/Cards/TripFinderPage.jsx";
 import VehiclePerformanceTable from "../components/Cards/VehiclePerformanceTable";
 import ExecutiveDashboard from "../Pages/Executive-Dashboard/ExecutiveDashboard.jsx";
+import MeetingMode from "../Pages/Meeting-Mode/MeetingMode.jsx";
 import { useDashboard, DashboardProvider } from "../../../Global/Dashboard-Context/DashboardProvider";
 import { useUser } from "../../../Global/User-Context/UserContext";
 
@@ -55,14 +56,16 @@ function PageContent({ page, ...props }) {
 
   const { dates, setDates, tableData, setTableData, isFetching, setIsFetching } = props;
 
-  if (isExecutiveOnly && page !== "executiveDashboard") {
-    return <ExecutiveDashboard activePage="executiveDashboard" dates={dates} tableData={tableData} loading={isFetching} />;
+  const executivePages = new Set(["executiveDashboard", "meetingMode"]);
+  if (isExecutiveOnly && !executivePages.has(page)) {
+    return <MeetingMode />;
   }
 
   if (page === "overview")        return <AdminDashboard activePage={page} setDates={setDates} setTableData={setTableData} setIsFetching={setIsFetching} />;
   if (page === "searchDrivers")   return <TripFinderPage  />;
   if (page === "vehiclePerformance") return <VehiclePerformanceTable activePage={page} dates={dates} tableData={tableData} loading={isFetching} />;
   if (page === "executiveDashboard") return <ExecutiveDashboard activePage={page} dates={dates} tableData={tableData} loading={isFetching} />;
+  if (page === "meetingMode")     return <MeetingMode />;
   if (page === "users")           return isSystemAdmin? <ManageUsers activePage="users" /> : <PageUnavailable label="Access Denied" />;
   if (page === "factory")         return isSystemAdmin ? <ManageFactory activePage="factory" /> : <PageUnavailable label="Access Denied" />;
   if (page === "site")            return isSystemAdmin? <ManageSite activePage="site" /> : <PageUnavailable label="Access Denied" />;
@@ -75,9 +78,13 @@ function PageContent({ page, ...props }) {
 export default function AdminApp() {
   const { user } = useUser();
   const isExecutiveOnly = user?.role === "executive" && !user?.isSystemAdmin;
-  const [page, setPage] = useState(() =>
-    isExecutiveOnly ? "executiveDashboard" : (localStorage.getItem("activePage") || "overview")
-  );
+  const [page, setPage] = useState(() => {
+    const stored = localStorage.getItem("activePage");
+    if (isExecutiveOnly) {
+      return stored === "meetingMode" || stored === "executiveDashboard" ? stored : "meetingMode";
+    }
+    return stored || "overview";
+  });
 
   const [dates, setDates] = useState([]);
   const [tableData, setTableData] = useState([]);
@@ -85,7 +92,7 @@ export default function AdminApp() {
 
   useEffect(() => {
     if (isExecutiveOnly) {
-      setPage("executiveDashboard");
+      setPage((prev) => (prev === "meetingMode" || prev === "executiveDashboard" ? prev : "meetingMode"));
       return;
     }
     const storedPage = localStorage.getItem("activePage");

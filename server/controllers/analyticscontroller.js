@@ -2741,9 +2741,327 @@ export const downloadExecutiveDashboardExcel = asyncHandler(async (req, res) => 
   res.end();
 });
 
+/* ------------------------------------------------------------------------ */
+/*  GET /analytics/meeting-mode/:location                                   */
+/*  Live Meeting Mode board — standard wait SLA = 4 hours.                  */
+/* ------------------------------------------------------------------------ */
+const MEETING_STANDARD_MS = FOUR_HOURS_MS;
 
+function formatWaitDuration(ms) {
+  if (ms == null || Number.isNaN(ms) || ms < 0) return "00:00:00";
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 
+function startOfLocalDay(d = new Date()) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
 
+function dayKey(d) {
+  const x = new Date(d);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+
+function dayLabel(d) {
+  return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+}
+
+function pickSupplierName(trip) {
+  const fromMaterial = trip.materials?.find((m) => m?.supplier)?.supplier;
+  return (
+    fromMaterial ||
+    trip.externalSource ||
+    trip.vehicleId?.transporterName ||
+    "Unknown"
+  );
+}
+
+export const getMeetingModeSummary = asyncHandler(async (req, res) => {
+  const rawLocation = req.params.location || req.query.location || null;
+  const location = rawLocation && String(rawLocation).toLowerCase() !== "all" ? rawLocation : null;
+
+  const factories = await getFactoryDirectory(location);
+  const factoryIds = factories.map((f) => String(f._id));
+  const factoryNameById = Object.fromEntries(factories.map((f) => [String(f._id), f.name]));
+  const factoryIdSet = new Set(factoryIds);
+
+  const inScopeFactory = (id) => {
+    if (!id) return false;
+    if (!location) return true;
+    return factoryIdSet.has(String(id));
+  };
+
+  const now = Date.now();
+  const todayStart = startOfLocalDay();
+  const fiveDaysAgo = new Date(todayStart);
+  fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 4);
+
+  const activeMatch = {
+    tripState: { $in: ACTIVE_TRIP_STATES },
+    ...(location
+      ? {
+          $or: [
+            { currentFactoryId: { $in: factories.map((f) => f._id) } },
+            { sourceFactoryId: { $in: factories.map((f) => f._id) } },
+            { destinationFactoryId: { $in: factories.map((f) => f._id) } },
+          ],
+        }
+      : {}),
+  };
+
+  const [activeTrips, waitingTrips, todayHistoryAgg, gateWaitHistory] = await Promise.all([
+    Trip.find(activeMatch)
+      .select(
+        "tripState location status loadStatus purpose type materials waitingSince checkedInAt arrivedAt currentFactoryId destinationFactoryId sourceFactoryId vehicleId externalSource"
+      )
+      .populate("vehicleId", "vehicleNumber transporterName")
+      .lean(),
+    Trip.find(WAITING_MATCH)
+      .select(WAITING_FIELDS + " materials vehicleId externalSource")
+      .populate("vehicleId", "vehicleNumber transporterName")
+      .lean(),
+    Trip.aggregate([
+      { $unwind: "$tripHistory" },
+      {
+        $match: {
+          "tripHistory.timestamp": { $gte: todayStart },
+          "tripHistory.action": { $in: ["checkin", "checkout", "begin", "arrived"] },
+        },
+      },
+      ...(location
+        ? [
+            {
+              $match: {
+                "tripHistory.factoryId": { $in: factories.map((f) => f._id) },
+              },
+            },
+          ]
+        : []),
+      {
+        $group: {
+          _id: "$tripHistory.action",
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    Trip.aggregate([
+      {
+        $match: {
+          checkedInAt: { $gte: fiveDaysAgo, $ne: null },
+          arrivedAt: { $ne: null },
+          ...(location
+            ? {
+                $or: [
+                  { currentFactoryId: { $in: factories.map((f) => f._id) } },
+                  { destinationFactoryId: { $in: factories.map((f) => f._id) } },
+                ],
+              }
+            : {}),
+        },
+      },
+      {
+        $project: {
+          checkedInAt: 1,
+          waitMs: { $subtract: ["$checkedInAt", "$arrivedAt"] },
+        },
+      },
+      { $match: { waitMs: { $gte: 0, $lte: 7 * 24 * 60 * 60 * 1000 } } },
+      {
+        $group: {
+          _id: {
+            $dateToString: { format: "%Y-%m-%d", date: "$checkedInAt" },
+          },
+          avgMs: { $avg: "$waitMs" },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+  ]);
+
+  let insideNow = 0;
+  let outsideWaiting = 0;
+  let enroute = 0;
+  let fgVehicles = 0;
+  let rmVehicles = 0;
+  let ready = 0;
+  const supplierSet = new Set();
+
+  for (const t of activeTrips) {
+    if (t.location === INSIDE_LOCATION) {
+      if (!location || inScopeFactory(t.currentFactoryId)) insideNow += 1;
+      const mat = (t.materials || []).map((m) => String(m?.name || m?.material || "").toUpperCase());
+      if (mat.some((n) => n.includes("FG"))) fgVehicles += 1;
+      if (mat.some((n) => n.includes("RM"))) rmVehicles += 1;
+    }
+    if (t.location === "outside_factory" && t.status === "ARRIVED") {
+      if (!location || inScopeFactory(t.destinationFactoryId || t.currentFactoryId)) outsideWaiting += 1;
+    }
+    if (t.location === "enroute") enroute += 1;
+    if (t.loadStatus === READY_LOAD_STATUS) ready += 1;
+    for (const m of t.materials || []) {
+      if (m?.supplier) supplierSet.add(String(m.supplier).trim());
+    }
+    if (t.externalSource) supplierSet.add(String(t.externalSource).trim());
+    if (t.vehicleId?.transporterName) supplierSet.add(String(t.vehicleId.transporterName).trim());
+  }
+
+  const gateWaiters = [];
+  const plantWaiters = [];
+  const allWaitRows = [];
+  const supplierWaitMap = {};
+  const factoryWorst = {};
+
+  for (const trip of waitingTrips) {
+    if (!isStillWaiting(trip)) continue;
+    const factoryId = getWaitingFactoryId(trip);
+    if (!factoryId) continue;
+    if (location && !factoryIdSet.has(String(factoryId))) continue;
+
+    const waitMs = now - new Date(trip.waitingSince).getTime();
+    if (waitMs < 0) continue;
+
+    const row = {
+      vehicleNumber: trip.vehicleId?.vehicleNumber || "—",
+      supplier: pickSupplierName(trip),
+      factoryId: String(factoryId),
+      factoryName: factoryNameById[String(factoryId)] || "—",
+      waitMs,
+      waitLabel: formatWaitDuration(waitMs),
+      overStandard: waitMs >= MEETING_STANDARD_MS,
+      location: trip.location,
+    };
+    allWaitRows.push(row);
+
+    if (trip.location === "outside_factory") gateWaiters.push(row);
+    else plantWaiters.push(row);
+
+    const supplier = row.supplier;
+    if (!supplierWaitMap[supplier]) supplierWaitMap[supplier] = { totalMs: 0, count: 0, over: 0 };
+    supplierWaitMap[supplier].totalMs += waitMs;
+    supplierWaitMap[supplier].count += 1;
+    if (row.overStandard) supplierWaitMap[supplier].over += 1;
+
+    const prev = factoryWorst[String(factoryId)];
+    if (!prev || waitMs > prev.waitMs) {
+      factoryWorst[String(factoryId)] = row;
+    }
+  }
+
+  const avgMs = (rows) =>
+    rows.length ? Math.round(rows.reduce((s, r) => s + r.waitMs, 0) / rows.length) : 0;
+
+  const gateAvg = avgMs(gateWaiters);
+  const plantAvg = avgMs(plantWaiters);
+
+  const todayCounts = { checkins: 0, checkouts: 0, begins: 0, arrived: 0 };
+  for (const row of todayHistoryAgg) {
+    if (row._id === "checkin") todayCounts.checkins = row.count;
+    if (row._id === "checkout") todayCounts.checkouts = row.count;
+    if (row._id === "begin") todayCounts.begins = row.count;
+    if (row._id === "arrived") todayCounts.arrived = row.count;
+  }
+
+  const dailyMap = Object.fromEntries(
+    (gateWaitHistory || []).map((r) => [r._id, { avgMs: Math.round(r.avgMs || 0), count: r.count }])
+  );
+  const dailyGateWait = [];
+  for (let i = 4; i >= 0; i -= 1) {
+    const d = new Date(todayStart);
+    d.setDate(d.getDate() - i);
+    const key = dayKey(d);
+    const hit = dailyMap[key] || { avgMs: 0, count: 0 };
+    dailyGateWait.push({
+      day: key,
+      label: dayLabel(d),
+      avgMs: hit.avgMs,
+      avgLabel: formatWaitDuration(hit.avgMs),
+      count: hit.count,
+      overStandard: hit.avgMs >= MEETING_STANDARD_MS,
+    });
+  }
+
+  const topWaitTrucks = [...allWaitRows]
+    .sort((a, b) => b.waitMs - a.waitMs)
+    .slice(0, 10)
+    .map((r, idx) => ({ rank: idx + 1, ...r }));
+
+  const topWaitSuppliers = Object.entries(supplierWaitMap)
+    .map(([supplier, v]) => ({
+      supplier,
+      count: v.count,
+      overTimeCount: v.over,
+      avgWaitMs: Math.round(v.totalMs / v.count),
+      avgWaitLabel: formatWaitDuration(Math.round(v.totalMs / v.count)),
+      overStandard: v.totalMs / v.count >= MEETING_STANDARD_MS,
+    }))
+    .sort((a, b) => b.avgWaitMs - a.avgWaitMs)
+    .slice(0, 10)
+    .map((r, idx) => ({ rank: idx + 1, ...r }));
+
+  const factoryStatus = factories.map((f) => {
+    const fid = String(f._id);
+    const overTimeCount = allWaitRows.filter(
+      (r) => r.factoryId === fid && r.overStandard
+    ).length;
+    const waitingCount = allWaitRows.filter((r) => r.factoryId === fid).length;
+    const worst = factoryWorst[fid] || null;
+    return {
+      factoryId: fid,
+      factoryName: f.name,
+      location: f.location,
+      waitingCount,
+      overTimeCount,
+      worstVehicle: worst?.vehicleNumber || null,
+      worstSupplier: worst?.supplier || null,
+      worstWaitLabel: worst?.waitLabel || null,
+      worstWaitMs: worst?.waitMs || null,
+    };
+  }).sort((a, b) => b.overTimeCount - a.overTimeCount || b.waitingCount - a.waitingCount);
+
+  res.status(200).json({
+    success: true,
+    generatedAt: new Date().toISOString(),
+    standardWaitMs: MEETING_STANDARD_MS,
+    standardWaitLabel: formatWaitDuration(MEETING_STANDARD_MS),
+    kpis: {
+      activeVehicles: activeTrips.length,
+      insideNow,
+      outsideWaiting,
+      enroute,
+      fgVehicles,
+      rmVehicles,
+      ready,
+      suppliers: supplierSet.size,
+      overTimeTotal: allWaitRows.filter((r) => r.overStandard).length,
+      waitingTotal: allWaitRows.length,
+    },
+    gateWait: {
+      label: "Gate Waiting (Outside)",
+      standardWaitLabel: formatWaitDuration(MEETING_STANDARD_MS),
+      actualAvgMs: gateAvg,
+      actualAvgLabel: formatWaitDuration(gateAvg),
+      waitingCount: gateWaiters.length,
+      overTimeCount: gateWaiters.filter((r) => r.overStandard).length,
+    },
+    plantWait: {
+      label: "Plant Waiting (Inside)",
+      standardWaitLabel: formatWaitDuration(MEETING_STANDARD_MS),
+      actualAvgMs: plantAvg,
+      actualAvgLabel: formatWaitDuration(plantAvg),
+      waitingCount: plantWaiters.length,
+      overTimeCount: plantWaiters.filter((r) => r.overStandard).length,
+    },
+    dailyGateWait,
+    topWaitTrucks,
+    topWaitSuppliers,
+    today: todayCounts,
+    factoryStatus,
+  });
+});
 
 
 // GET /analytics/trip-finder/:tripId

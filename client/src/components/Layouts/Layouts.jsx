@@ -29,6 +29,11 @@ const getNavItems = (user) => {
         label: "Executive Dashboard",
         icon: <AppstoreOutlined />,
       },
+      {
+        id: "meetingMode",
+        label: "Meeting Mode",
+        icon: <CarOutlined />,
+      },
     ];
   }
 
@@ -42,6 +47,7 @@ const getNavItems = (user) => {
         { id: "searchDrivers",      label: "Find Trip" },
         { id: "vehiclePerformance", label: "Vehicle Performance" },
         { id: "executiveDashboard", label: "Executive Dashboard" },
+        { id: "meetingMode",        label: "Meeting Mode" },
       ],
     },
     {
