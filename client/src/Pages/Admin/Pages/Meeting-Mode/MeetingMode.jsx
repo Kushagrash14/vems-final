@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useState } from "react";
-import { Spin, message } from "antd";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Spin, Select, message } from "antd";
 import api from "../../../../../services/API/Api/api";
 import { useDashboard } from "../../../../Global/Dashboard-Context/DashboardProvider";
-import AdminNavbar from "../../Nav/AdminNavbar.jsx";
 
 const REFRESH_MS = 30_000;
-const STANDARD_LABEL = "04:00:00";
+const STANDARD = "04:00:00";
+
+const LOCATION_OPTIONS = [
+  { value: undefined, label: "All Plants" },
+  { value: "SUPA", label: "Supa" },
+  { value: "BHIWADI", label: "Bhiwadi" },
+  { value: "KAROLI", label: "Karoli" },
+];
+
+const card = {
+  background: "#fff",
+  border: "1px solid #e5e7eb",
+  borderRadius: 6,
+  boxShadow: "0 1px 2px rgba(15,23,42,0.06)",
+};
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -13,174 +26,140 @@ function useClock() {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  return now.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
+  const date = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const time = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+  return `${date} | ${time}`;
 }
 
-function KpiCard({ label, value, sub, accent = "#38bdf8" }) {
+function TopKpi({ title, value, sub, iconBg = "#dbeafe", icon = "🚚" }) {
   return (
-    <div
-      style={{
-        background: "linear-gradient(180deg, #0f2744 0%, #0a1b30 100%)",
-        border: "1px solid #1e3a5f",
-        borderRadius: 8,
-        padding: "12px 14px",
-        minWidth: 0,
-      }}
-    >
-      <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: 0.4, textTransform: "uppercase" }}>
-        {label}
-      </div>
-      <div style={{ fontSize: 28, fontWeight: 800, color: accent, lineHeight: 1.15, marginTop: 4 }}>{value ?? "—"}</div>
-      {sub ? <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{sub}</div> : null}
-    </div>
-  );
-}
-
-function WaitCompareCard({ title, data, standardLabel }) {
-  const over = data?.overTimeCount || 0;
-  return (
-    <div
-      style={{
-        background: "linear-gradient(180deg, #102a45 0%, #0b1e34 100%)",
-        border: "1px solid #1e3a5f",
-        borderRadius: 8,
-        padding: 14,
-        height: "100%",
-      }}
-    >
-      <div style={{ fontSize: 13, fontWeight: 800, color: "#e2e8f0", marginBottom: 10 }}>{title}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-        <div>
-          <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>STANDARD</div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: "#38bdf8" }}>{standardLabel}</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>ACTUAL AVG</div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: "#f8fafc" }}>{data?.actualAvgLabel || "00:00:00"}</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>OVER TIME</div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: over > 0 ? "#f87171" : "#4ade80" }}>{over}</div>
-        </div>
-      </div>
-      <div style={{ marginTop: 8, fontSize: 11, color: "#64748b" }}>
-        Waiting now: <b style={{ color: "#cbd5e1" }}>{data?.waitingCount || 0}</b>
-      </div>
-    </div>
-  );
-}
-
-function MiniBars({ rows, valueKey = "avgMs", maxFallback = MEETING_MAX }) {
-  const max = Math.max(...rows.map((r) => r[valueKey] || 0), maxFallback);
-  return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 10, height: 110, paddingTop: 8 }}>
-      {rows.map((r) => {
-        const h = Math.max(6, Math.round(((r[valueKey] || 0) / max) * 90));
-        const over = r.overStandard;
-        return (
-          <div key={r.day || r.label} style={{ flex: 1, textAlign: "center" }}>
-            <div style={{ fontSize: 9, color: "#94a3b8", marginBottom: 4 }}>{r.avgLabel || r.count}</div>
-            <div
-              style={{
-                height: h,
-                borderRadius: "4px 4px 0 0",
-                background: over ? "linear-gradient(180deg,#f87171,#b91c1c)" : "linear-gradient(180deg,#38bdf8,#0369a1)",
-                margin: "0 auto",
-                width: "70%",
-              }}
-            />
-            <div style={{ fontSize: 10, color: "#cbd5e1", marginTop: 4, fontWeight: 700 }}>{r.label}</div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-const MEETING_MAX = 4 * 60 * 60 * 1000;
-
-function RankTable({ title, columns, rows, empty = "No data" }) {
-  return (
-    <div
-      style={{
-        background: "linear-gradient(180deg, #102a45 0%, #0b1e34 100%)",
-        border: "1px solid #1e3a5f",
-        borderRadius: 8,
-        overflow: "hidden",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
+    <div style={{ ...card, padding: "8px 10px", display: "flex", gap: 10, alignItems: "center", minHeight: 64 }}>
       <div
         style={{
-          padding: "10px 12px",
-          borderBottom: "1px solid #1e3a5f",
-          fontSize: 12,
+          width: 40,
+          height: 40,
+          borderRadius: 8,
+          background: iconBg,
+          display: "grid",
+          placeItems: "center",
+          fontSize: 18,
+          flexShrink: 0,
+        }}
+      >
+        {icon}
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 11, color: "#6b7280", fontWeight: 600, whiteSpace: "nowrap" }}>{title}</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: "#111827", lineHeight: 1.1 }}>{value ?? 0}</div>
+        {sub ? <div style={{ fontSize: 10, color: "#9ca3af" }}>{sub}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+function StdActualCard({ title, data }) {
+  const over = data?.overTimeCount || 0;
+  return (
+    <div style={{ ...card, padding: "8px 10px" }}>
+      <div style={{ fontSize: 12, fontWeight: 800, color: "#1f2937", marginBottom: 6 }}>{title}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+        <div style={{ background: "#f0f9ff", borderRadius: 4, padding: "6px 8px" }}>
+          <div style={{ fontSize: 9, color: "#64748b", fontWeight: 700 }}>Standard Time</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: "#0369a1" }}>{STANDARD}</div>
+        </div>
+        <div style={{ background: "#f8fafc", borderRadius: 4, padding: "6px 8px" }}>
+          <div style={{ fontSize: 9, color: "#64748b", fontWeight: 700 }}>Actual Time</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: "#111827" }}>{data?.actualAvgLabel || "00:00:00"}</div>
+        </div>
+        <div style={{ background: over ? "#fef2f2" : "#f0fdf4", borderRadius: 4, padding: "6px 8px" }}>
+          <div style={{ fontSize: 9, color: "#64748b", fontWeight: 700 }}>Over Time</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: over ? "#dc2626" : "#16a34a" }}>{over}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DailyBars({ title, rows }) {
+  const max = Math.max(...(rows || []).map((r) => r.avgMs || 0), 1);
+  return (
+    <div style={{ ...card, padding: "8px 10px", height: "100%" }}>
+      <div style={{ fontSize: 11, fontWeight: 800, color: "#1f2937" }}>{title}</div>
+      <div style={{ fontSize: 9, color: "#9ca3af", marginBottom: 4 }}>Daily Avg (last 5 days)</div>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 72 }}>
+        {(rows || []).map((r) => {
+          const h = Math.max(4, Math.round(((r.avgMs || 0) / max) * 56));
+          return (
+            <div key={r.day} style={{ flex: 1, textAlign: "center" }}>
+              <div style={{ fontSize: 8, color: "#6b7280", marginBottom: 2, fontWeight: 600 }}>
+                {(r.avgLabel || "00:00:00").slice(0, 5)}
+              </div>
+              <div
+                style={{
+                  height: h,
+                  width: "78%",
+                  margin: "0 auto",
+                  borderRadius: "3px 3px 0 0",
+                  background: r.overStandard ? "#f87171" : "#60a5fa",
+                }}
+              />
+              <div style={{ fontSize: 9, fontWeight: 700, color: "#374151", marginTop: 2 }}>{r.label}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TopList({ title, rows, leftKey, rightKey, rightDanger }) {
+  return (
+    <div style={{ ...card, padding: 0, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div
+        style={{
+          padding: "6px 8px",
+          borderBottom: "1px solid #e5e7eb",
+          fontSize: 11,
           fontWeight: 800,
-          color: "#e2e8f0",
-          letterSpacing: 0.3,
+          color: "#1f2937",
+          background: "#fafafa",
         }}
       >
         {title}
       </div>
-      <div style={{ overflow: "auto", flex: 1 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-          <thead>
-            <tr style={{ background: "#0a1929" }}>
-              {columns.map((c) => (
-                <th
-                  key={c.key}
-                  style={{
-                    textAlign: c.align || "left",
-                    padding: "7px 10px",
-                    color: "#94a3b8",
-                    fontWeight: 700,
-                    borderBottom: "1px solid #1e3a5f",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
+      <div style={{ overflow: "hidden", flex: 1 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10 }}>
           <tbody>
-            {rows?.length ? (
-              rows.map((row, i) => (
-                <tr key={row.rank || row.vehicleNumber || row.supplier || i} style={{ background: i % 2 ? "#0c2036" : "transparent" }}>
-                  {columns.map((c) => (
-                    <td
-                      key={c.key}
-                      style={{
-                        padding: "7px 10px",
-                        color: c.danger && row[c.danger] ? "#f87171" : "#e2e8f0",
-                        fontWeight: c.bold ? 700 : 500,
-                        textAlign: c.align || "left",
-                        borderBottom: "1px solid #132841",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {c.render ? c.render(row) : row[c.key]}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={columns.length} style={{ padding: 16, color: "#64748b", textAlign: "center" }}>
-                  {empty}
+            {(rows || []).slice(0, 10).map((r, i) => (
+              <tr key={r.rank || i} style={{ background: i % 2 ? "#f9fafb" : "#fff" }}>
+                <td style={{ padding: "3px 6px", width: 18, color: "#9ca3af", fontWeight: 700 }}>{i + 1}</td>
+                <td style={{ padding: "3px 4px", color: "#111827", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 110 }}>
+                  {r[leftKey]}
+                </td>
+                <td style={{ padding: "3px 6px", textAlign: "right" }}>
+                  <span
+                    style={{
+                      display: "inline-block",
+                      padding: "1px 6px",
+                      borderRadius: 10,
+                      fontWeight: 800,
+                      fontSize: 10,
+                      background: rightDanger && r[rightDanger] ? "#fee2e2" : "#e0f2fe",
+                      color: rightDanger && r[rightDanger] ? "#dc2626" : "#0369a1",
+                    }}
+                  >
+                    {r[rightKey]}
+                  </span>
                 </td>
               </tr>
-            )}
+            ))}
+            {!rows?.length ? (
+              <tr>
+                <td colSpan={3} style={{ padding: 10, textAlign: "center", color: "#9ca3af" }}>
+                  No data
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -188,9 +167,18 @@ function RankTable({ title, columns, rows, empty = "No data" }) {
   );
 }
 
+function FooterStat({ label, value, danger }) {
+  return (
+    <div style={{ textAlign: "center", padding: "0 6px" }}>
+      <div style={{ fontSize: 9, color: "#6b7280", fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: 18, fontWeight: 800, color: danger ? "#dc2626" : "#111827" }}>{value ?? 0}</div>
+    </div>
+  );
+}
+
 export default function MeetingMode() {
   const clock = useClock();
-  const { location, setDateRange, setFactory } = useDashboard();
+  const { location, setLocation, setDateRange, setFactory } = useDashboard();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -219,219 +207,221 @@ export default function MeetingMode() {
     return () => clearInterval(id);
   }, [load]);
 
-  const kpis = data?.kpis || {};
-  const standard = data?.standardWaitLabel || STANDARD_LABEL;
+  const k = data?.kpis || {};
+  const factories = data?.factoryStatus || [];
+
+  const overByPlant = useMemo(
+    () => factories.filter((f) => f.overTimeCount > 0).slice(0, 6),
+    [factories]
+  );
+
+  const worstCards = useMemo(() => factories.slice(0, 3), [factories]);
 
   return (
     <div
       style={{
-        minHeight: "calc(100vh - 72px)",
         margin: -16,
-        padding: 16,
-        background: "radial-gradient(ellipse at top, #123056 0%, #07111f 55%, #050b14 100%)",
-        color: "#e2e8f0",
-        fontFamily: "'Segoe UI', 'DM Sans', sans-serif",
+        height: "calc(100vh - 64px)",
+        overflow: "hidden",
+        background: "#eef1f5",
+        color: "#111827",
+        fontFamily: "'Segoe UI', Tahoma, sans-serif",
+        display: "flex",
+        flexDirection: "column",
+        padding: 8,
+        gap: 6,
+        boxSizing: "border-box",
       }}
     >
-      <style>{`
-        @keyframes mmPulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.45; }
-        }
-      `}</style>
-
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 12, flexWrap: "wrap" }}>
-        <div>
-          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: 0.2 }}>VEMS Meeting Mode</div>
-          <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>
-            Live plant board · Standard wait <b style={{ color: "#38bdf8" }}>{standard}</b>
-            {location ? ` · ${String(location).toUpperCase()}` : " · ALL PLANTS"}
+      {/* Header — LG style */}
+      <div
+        style={{
+          ...card,
+          padding: "6px 10px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <img
+            src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png"
+            alt="PG"
+            style={{ width: 28, height: 28, objectFit: "contain" }}
+          />
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", lineHeight: 1.1 }}>
+              VEMS Meeting Mode
+            </div>
+            <div style={{ fontSize: 9, color: "#64748b" }}>Smart Vehicle Monitoring · Standard wait {STANDARD}</div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <AdminNavbar vehicleNumber="" refetchDashboard={load} onShare={() => {}} onDownload={() => {}} />
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#86efac", fontWeight: 700 }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: "50%",
-                background: "#22c55e",
-                boxShadow: "0 0 0 3px #22c55e33",
-                animation: "mmPulse 1.6s ease-in-out infinite",
-              }}
-            />
-            LIVE
+
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#334155", fontVariantNumeric: "tabular-nums" }}>
+          {clock}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 800,
+              color: "#16a34a",
+              background: "#dcfce7",
+              padding: "3px 8px",
+              borderRadius: 4,
+            }}
+          >
+            ● LIVE
           </span>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#cbd5e1", fontVariantNumeric: "tabular-nums" }}>{clock}</div>
+          <Select
+            size="small"
+            style={{ width: 120 }}
+            placeholder="Location"
+            allowClear
+            options={LOCATION_OPTIONS.filter((o) => o.value)}
+            value={location || undefined}
+            onChange={(v) => setLocation?.(v || null)}
+            getPopupContainer={() => document.body}
+          />
         </div>
       </div>
 
       {loading && !data ? (
-        <div style={{ display: "grid", placeItems: "center", minHeight: 360 }}>
+        <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
           <Spin size="large" />
         </div>
       ) : (
         <>
-          {/* KPI row */}
+          {/* Top KPIs */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6, flexShrink: 0 }}>
+            <TopKpi title="Total Active" value={k.activeVehicles} icon="🚛" iconBg="#dbeafe" />
+            <TopKpi title="Inside Now" value={k.insideNow} sub={`Ready ${k.ready || 0}`} icon="🏭" iconBg="#dcfce7" />
+            <TopKpi title="Gate Waiting" value={k.outsideWaiting} icon="⏳" iconBg="#fef3c7" />
+            <TopKpi title="Over 4 Hrs" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon="⚠️" iconBg="#fee2e2" />
+            <TopKpi title="Suppliers" value={k.suppliers} icon="👥" iconBg="#ede9fe" />
+          </div>
+
+          {/* Main grid: charts left + 4 top lists right */}
           <div
             style={{
+              flex: 1,
+              minHeight: 0,
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-              gap: 10,
-              marginBottom: 12,
+              gridTemplateColumns: "1.15fr 1.15fr 0.85fr 0.95fr",
+              gridTemplateRows: "auto 1fr 1fr",
+              gap: 6,
             }}
           >
-            <KpiCard label="Active Trips" value={kpis.activeVehicles} />
-            <KpiCard label="Inside Now" value={kpis.insideNow} accent="#4ade80" />
-            <KpiCard label="Gate Waiting" value={kpis.outsideWaiting} accent="#fbbf24" />
-            <KpiCard label="En Route" value={kpis.enroute} accent="#60a5fa" />
-            <KpiCard label="FG Inside" value={kpis.fgVehicles} />
-            <KpiCard label="RM Inside" value={kpis.rmVehicles} />
-            <KpiCard label="Ready" value={kpis.ready} accent="#a78bfa" />
-            <KpiCard label="Over 4 Hrs" value={kpis.overTimeTotal} accent="#f87171" sub={`${kpis.waitingTotal || 0} waiting`} />
-          </div>
-
-          {/* Standard vs Actual */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
-            <WaitCompareCard title="Gate Waiting — Daily Avg" data={data?.gateWait} standardLabel={standard} />
-            <WaitCompareCard title="Plant Waiting — Daily Avg" data={data?.plantWait} standardLabel={standard} />
-          </div>
-
-          {/* Charts + tables */}
-          <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr 1fr", gap: 10, marginBottom: 12 }}>
-            <div
-              style={{
-                background: "linear-gradient(180deg, #102a45 0%, #0b1e34 100%)",
-                border: "1px solid #1e3a5f",
-                borderRadius: 8,
-                padding: 14,
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 800, color: "#e2e8f0" }}>Gate Wait — Last 5 Days (Avg)</div>
-              <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>From arrived → check-in · red = over {standard}</div>
-              <MiniBars rows={data?.dailyGateWait || []} />
+            <div style={{ gridColumn: "1", gridRow: "1" }}>
+              <StdActualCard title="Gate Waiting (Outside)" data={data?.gateWait} />
+            </div>
+            <div style={{ gridColumn: "2", gridRow: "1" }}>
+              <StdActualCard title="Plant Waiting (Inside)" data={data?.plantWait} />
             </div>
 
-            <RankTable
-              title="Top 10 Longest Waiting Vehicles"
-              rows={data?.topWaitTrucks}
-              columns={[
-                { key: "rank", label: "#", align: "center" },
-                { key: "vehicleNumber", label: "Vehicle", bold: true },
-                { key: "supplier", label: "Supplier" },
-                { key: "factoryName", label: "Plant" },
-                {
-                  key: "waitLabel",
-                  label: "Wait",
-                  align: "right",
-                  bold: true,
-                  danger: "overStandard",
-                  render: (r) => r.waitLabel,
-                },
-              ]}
-            />
+            <div style={{ gridColumn: "3", gridRow: "1 / span 3" }}>
+              <TopList
+                title="Avg Wait Top 10 Suppliers"
+                rows={data?.topWaitSuppliers}
+                leftKey="supplier"
+                rightKey="avgWaitLabel"
+                rightDanger="overStandard"
+              />
+            </div>
+            <div style={{ gridColumn: "4", gridRow: "1 / span 3" }}>
+              <TopList
+                title="Wait Top 10 Trucks"
+                rows={data?.topWaitTrucks}
+                leftKey="vehicleNumber"
+                rightKey="waitLabel"
+                rightDanger="overStandard"
+              />
+            </div>
 
-            <RankTable
-              title="Top 10 Suppliers by Avg Wait"
-              rows={data?.topWaitSuppliers}
-              columns={[
-                { key: "rank", label: "#", align: "center" },
-                { key: "supplier", label: "Supplier", bold: true },
-                { key: "count", label: "N", align: "center" },
-                {
-                  key: "avgWaitLabel",
-                  label: "Avg Wait",
-                  align: "right",
-                  bold: true,
-                  danger: "overStandard",
-                  render: (r) => r.avgWaitLabel,
-                },
-              ]}
-            />
+            <div style={{ gridColumn: "1", gridRow: "2 / span 2" }}>
+              <DailyBars title="Gate Wait — Daily Avg" rows={data?.dailyGateWait} />
+            </div>
+            <div style={{ gridColumn: "2", gridRow: "2 / span 2" }}>
+              <div style={{ ...card, padding: "8px 10px", height: "100%", boxSizing: "border-box" }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: "#1f2937" }}>Plant Snapshot</div>
+                <div style={{ fontSize: 9, color: "#9ca3af", marginBottom: 6 }}>FG / RM / Enroute / Over 4 Hrs</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  {[
+                    ["FG Inside", k.fgVehicles, "#0369a1"],
+                    ["RM Inside", k.rmVehicles, "#7c3aed"],
+                    ["En Route", k.enroute, "#2563eb"],
+                    ["Over 4 Hrs", k.overTimeTotal, "#dc2626"],
+                  ].map(([label, val, color]) => (
+                    <div key={label} style={{ background: "#f8fafc", borderRadius: 4, padding: "8px 10px" }}>
+                      <div style={{ fontSize: 10, color: "#6b7280", fontWeight: 700 }}>{label}</div>
+                      <div style={{ fontSize: 22, fontWeight: 800, color }}>{val ?? 0}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ marginTop: 8, fontSize: 10, color: "#64748b" }}>
+                  Gate waiting now: <b>{data?.gateWait?.waitingCount || 0}</b> · Plant waiting:{" "}
+                  <b>{data?.plantWait?.waitingCount || 0}</b>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Bottom status */}
+          {/* Bottom footer row — LG style */}
           <div
             style={{
+              flexShrink: 0,
               display: "grid",
-              gridTemplateColumns: "220px 1fr",
-              gap: 10,
+              gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1fr",
+              gap: 6,
             }}
           >
-            <div
-              style={{
-                background: "linear-gradient(180deg, #102a45 0%, #0b1e34 100%)",
-                border: "1px solid #1e3a5f",
-                borderRadius: 8,
-                padding: 14,
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>Today</div>
-              <div style={{ display: "grid", gap: 8 }}>
-                {[
-                  ["Begins", data?.today?.begins],
-                  ["Arrived", data?.today?.arrived],
-                  ["Check-ins", data?.today?.checkins],
-                  ["Check-outs", data?.today?.checkouts],
-                ].map(([label, val]) => (
-                  <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                    <span style={{ color: "#94a3b8" }}>{label}</span>
-                    <b style={{ color: "#f8fafc", fontSize: 16 }}>{val ?? 0}</b>
-                  </div>
-                ))}
+            <div style={{ ...card, padding: "6px 8px", display: "flex", alignItems: "center", justifyContent: "space-around" }}>
+              <FooterStat label="Today Begin" value={data?.today?.begins} />
+              <FooterStat label="Check IN" value={data?.today?.checkins} />
+              <FooterStat label="Check OUT" value={data?.today?.checkouts} />
+              <FooterStat label="Inside" value={k.insideNow} />
+            </div>
+
+            <div style={{ ...card, padding: "6px 8px" }}>
+              <div style={{ fontSize: 10, fontWeight: 800, marginBottom: 4 }}>Vehicles Over 4 Hrs</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {overByPlant.length ? (
+                  overByPlant.map((f) => (
+                    <div key={f.factoryId} style={{ fontSize: 10 }}>
+                      <span style={{ color: "#6b7280" }}>{f.factoryName}: </span>
+                      <b style={{ color: "#dc2626" }}>{f.overTimeCount}</b>
+                    </div>
+                  ))
+                ) : (
+                  <span style={{ fontSize: 10, color: "#9ca3af" }}>None</span>
+                )}
               </div>
             </div>
 
-            <div
-              style={{
-                background: "linear-gradient(180deg, #102a45 0%, #0b1e34 100%)",
-                border: "1px solid #1e3a5f",
-                borderRadius: 8,
-                padding: 14,
-                overflow: "auto",
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>
-                Plant Status — Over {standard} / Worst Vehicle
-              </div>
+            {worstCards.map((f) => (
               <div
+                key={f.factoryId}
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-                  gap: 8,
+                  ...card,
+                  padding: "6px 8px",
+                  borderColor: f.worstVehicle ? "#fecaca" : "#e5e7eb",
+                  background: f.worstVehicle ? "#fff7f7" : "#fff",
                 }}
               >
-                {(data?.factoryStatus || []).slice(0, 12).map((f) => (
-                  <div
-                    key={f.factoryId}
-                    style={{
-                      background: "#0a1929",
-                      border: `1px solid ${f.overTimeCount ? "#7f1d1d" : "#1e3a5f"}`,
-                      borderRadius: 6,
-                      padding: "10px 12px",
-                    }}
-                  >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: "#e2e8f0" }}>{f.factoryName}</div>
-                    <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 4 }}>
-                      Waiting {f.waitingCount} · Over{" "}
-                      <b style={{ color: f.overTimeCount ? "#f87171" : "#4ade80" }}>{f.overTimeCount}</b>
-                    </div>
-                    <div style={{ fontSize: 11, marginTop: 6, color: "#cbd5e1" }}>
-                      {f.worstVehicle ? (
-                        <>
-                          Worst: <b>{f.worstVehicle}</b>{" "}
-                          <span style={{ color: "#f87171" }}>{f.worstWaitLabel}</span>
-                        </>
-                      ) : (
-                        <span style={{ color: "#64748b" }}>No waiters</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                <div style={{ fontSize: 10, fontWeight: 800 }}>{f.factoryName}</div>
+                {f.worstVehicle ? (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: "#111827" }}>{f.worstVehicle}</div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: "#dc2626" }}>{f.worstWaitLabel}</div>
+                  </>
+                ) : (
+                  <div style={{ fontSize: 10, color: "#9ca3af", marginTop: 4 }}>No Vehicle / No delay</div>
+                )}
               </div>
-            </div>
+            ))}
           </div>
         </>
       )}
