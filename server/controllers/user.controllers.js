@@ -35,14 +35,22 @@ export const deleteUser = async (req, res) => {
 export const updateUser = async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, email, factoryLocation, workLocation, factory, siteId, blockId, status } = req.body;
+        const { name, email, factoryLocation, workLocation, factory, siteId, blockId, status, role, location } = req.body;
+
+        const patch = { name, email, factoryLocation, factory, siteId, blockId, status };
+        if (location !== undefined) patch.location = location;
+        if (role !== undefined) {
+            if (!["admin", "user", "executive"].includes(role)) {
+                return res.status(400).json({ error: "Invalid role" });
+            }
+            patch.role = role;
+            patch.workLocation = ["admin", "executive"].includes(role) ? null : (workLocation || "atGate");
+        } else if (workLocation !== undefined) {
+            patch.workLocation = workLocation;
+        }
 
         const updated = await userModel
-            .findByIdAndUpdate(
-                id,
-                { name, email, factoryLocation, workLocation, factory, siteId, blockId, status },
-                { new: true }
-            )
+            .findByIdAndUpdate(id, patch, { new: true, runValidators: true })
             .select("-password")
             .populate("factory")
             .populate("siteId")

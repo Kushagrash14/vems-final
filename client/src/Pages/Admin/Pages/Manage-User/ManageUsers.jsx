@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import api from "../../../../../services/API/Api/api";
 import {
-  Table, Input, Select, Button, Modal, Form, Switch, Tag, Space,
+  Table, Input, Select, Button, Modal, Form, Tag, Space,
   Avatar, Tooltip, Popconfirm, message, Card, Statistic, Row, Col, Badge, Typography
 } from "antd";
 import {
@@ -35,6 +35,12 @@ const locationOptions = [
   { value: "Karoli", label: "Karoli, DL"  },
 ];
 
+const roleOptions = [
+  { value: "user",      label: "User (Gate / Store / Dispatch)" },
+  { value: "admin",     label: "Admin (Plant dashboard)" },
+  { value: "executive", label: "Executive (Executive Dashboard only)" },
+];
+
 // ── Status tag ────────────────────────────────────────────────────────────────
 const StatusTag = ({ user }) => {
   if (user.isBlocked)          return <Tag color="error">Blocked</Tag>;
@@ -42,15 +48,23 @@ const StatusTag = ({ user }) => {
   return <Tag color="default">Inactive</Tag>;
 };
 
+const RoleTag = ({ user }) => {
+  if (user.isSystemAdmin) return <Tag icon={<CrownOutlined />} color="purple">System Admin</Tag>;
+  if (user.role === "executive") return <Tag color="blue">Executive</Tag>;
+  if (user.role === "admin") return <Tag icon={<CrownOutlined />} color="purple">Admin</Tag>;
+  return <Tag color="default">User</Tag>;
+};
+
 // ── Create User Modal ─────────────────────────────────────────────────────────
 function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
   const [form] = Form.useForm();
-  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Watch the actual form values instead of mirroring them into separate state
   const selectedFactoryId = Form.useWatch("factory", form);
   const selectedSiteId = Form.useWatch("siteId", form);
+  const selectedRole = Form.useWatch("role", form) || "user";
+  const needsDeskRole = selectedRole === "admin" || selectedRole === "executive";
 
   const selectedFactory = factories.find((f) => f._id === selectedFactoryId);
   const availableSites = selectedFactory?.allowedSites || [];
@@ -72,16 +86,19 @@ function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
     try {
       const values = await form.validateFields();
       setLoading(true);
-      const payload = { ...values, role: isAdmin ? "admin" : "user" };
+      const payload = {
+        ...values,
+        role: values.role || "user",
+        workLocation: ["admin", "executive"].includes(values.role) ? null : values.workLocation,
+      };
       await api.post("/auth/register", payload);
       onSave({ ...payload, _id: "u" + Date.now(), status: "active", createdAt: new Date().toISOString() });
       message.success("User created successfully");
       form.resetFields();
-      setIsAdmin(false);
       onClose();
     } catch (err) {
       if (err?.errorFields) return;
-      message.error("Failed to create user");
+      message.error(err?.response?.data?.message || "Failed to create user");
     } finally {
       setLoading(false);
     }
@@ -89,7 +106,6 @@ function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
 
   const handleClose = () => {
     form.resetFields();
-    setIsAdmin(false);
     onClose();
   };
 
@@ -107,35 +123,15 @@ function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
       width={580}
       destroyOnClose
     >
-      {isSystemAdmin && (
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          background: isAdmin ? "#ede9fe" : "#f8fafc",
-          border: `1.5px solid ${isAdmin ? "#6366f1" : "#e5e7eb"}`,
-          borderRadius: 10, padding: "12px 16px", marginBottom: 20,
-          transition: "all 0.2s",
-        }}>
-          <Space>
-            <CrownOutlined style={{ color: isAdmin ? "#6366f1" : "#9ca3af", fontSize: 16 }} />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 13, color: isAdmin ? "#6366f1" : "#374151" }}>
-                System Administrator
-              </div>
-              <div style={{ fontSize: 11.5, color: "#9ca3af" }}>
-                Admin users have full access to all modules
-              </div>
-            </div>
-          </Space>
-          <Switch
-            checked={isAdmin}
-            onChange={setIsAdmin}
-            style={{ background: isAdmin ? "#6366f1" : undefined }}
-          />
-        </div>
-      )}
-
-      <Form form={form} layout="vertical" requiredMark={false}>
+      <Form form={form} layout="vertical" requiredMark={false} initialValues={{ role: "user", workLocation: "atGate", location: "supa", status: "active" }}>
         <Row gutter={14}>
+          {isSystemAdmin && (
+            <Col span={24}>
+              <Form.Item label="Role" name="role" rules={[{ required: true, message: "Required" }]}>
+                <Select options={roleOptions} />
+              </Form.Item>
+            </Col>
+          )}
           <Col span={12}>
             <Form.Item label="Full Name" name="name" rules={[{ required: true, message: "Required" }]}>
               <Input prefix={<UserOutlined style={{ color: "#9ca3af" }} />} placeholder="Enter full name" />
@@ -194,21 +190,21 @@ function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
               />
             </Form.Item>
           </Col>
-          {isAdmin ? (
+          {needsDeskRole ? (
             <Col span={12}>
-              <Form.Item label="Location" name="location" initialValue="supa">
+              <Form.Item label="Location" name="location">
                 <Select options={locationOptions} />
               </Form.Item>
             </Col>
           ) : (
             <Col span={12}>
-              <Form.Item label="Work Location" name="workLocation" initialValue="atGate">
-                <Select options={workLocationOptions} disabled={isAdmin} />
+              <Form.Item label="Work Location" name="workLocation">
+                <Select options={workLocationOptions} />
               </Form.Item>
             </Col>
           )}
           <Col span={12}>
-            <Form.Item label="Status" name="status" initialValue="active">
+            <Form.Item label="Status" name="status">
               <Select disabled={true} options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
             </Form.Item>
           </Col>
@@ -238,6 +234,8 @@ function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
 
   const selectedFactoryId = Form.useWatch("factory", form);
   const selectedSiteId = Form.useWatch("siteId", form);
+  const selectedRole = Form.useWatch("role", form) || user?.role || "user";
+  const needsDeskRole = selectedRole === "admin" || selectedRole === "executive";
 
   const selectedFactory = factories.find((f) => f._id === selectedFactoryId);
   const availableSites = selectedFactory?.allowedSites || [];
@@ -267,6 +265,8 @@ function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
         factory: factoryId,
         siteId,
         blockId,
+        role: user.role || "user",
+        location: user.location || "supa",
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,7 +276,11 @@ function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
     try {
       const values = await form.validateFields();
       setLoading(true);
-      await onSave({ ...values, _id: user._id });
+      await onSave({
+        ...values,
+        _id: user._id,
+        workLocation: ["admin", "executive"].includes(values.role) ? null : values.workLocation,
+      });
       onClose();
     } catch {
       // validation handled by antd
@@ -301,6 +305,13 @@ function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
     >
       <Form form={form} layout="vertical" requiredMark={false} style={{ marginTop: 16 }}>
         <Row gutter={14}>
+          {isSystemAdmin && (
+            <Col span={24}>
+              <Form.Item label="Role" name="role" rules={[{ required: true }]}>
+                <Select options={roleOptions} disabled={!!user?.isSystemAdmin} />
+              </Form.Item>
+            </Col>
+          )}
           <Col span={12}>
             <Form.Item label="Full Name" name="name" rules={[{ required: true }]}>
               <Input />
@@ -354,11 +365,19 @@ function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
               />
             </Form.Item>
           </Col>
-          <Col span={12}>
-            <Form.Item label="Work Location" name="workLocation">
-              <Select options={workLocationOptions} />
-            </Form.Item>
-          </Col>
+          {needsDeskRole ? (
+            <Col span={12}>
+              <Form.Item label="Location" name="location">
+                <Select options={locationOptions} />
+              </Form.Item>
+            </Col>
+          ) : (
+            <Col span={12}>
+              <Form.Item label="Work Location" name="workLocation">
+                <Select options={workLocationOptions} />
+              </Form.Item>
+            </Col>
+          )}
           <Col span={12}>
             <Form.Item label="Status" name="status">
               <Select options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
@@ -403,7 +422,7 @@ function UserDetailModal({ user, onClose }) {
               <div style={{ fontSize: 13, color: "#6b7280" }}>{user.email}</div>
               <Space style={{ marginTop: 6 }}>
                 <StatusTag user={user} />
-                {user.isSystemAdmin && <Tag color="purple" icon={<CrownOutlined />}>System Admin</Tag>}
+                <RoleTag user={user} />
               </Space>
             </div>
           </div>
@@ -411,9 +430,9 @@ function UserDetailModal({ user, onClose }) {
           <Row gutter={[16, 16]}>
             {[
               { label: "Factory",       value: user.factory?.name || "Not assigned" },
-              { label: "Work Location", value: workLabelMap[user.workLocation] || user.workLocation },
+              { label: "Work Location", value: workLabelMap[user.workLocation] || user.workLocation || "—" },
               { label: "Member Since",  value: fmtDate(user.createdAt) },
-              { label: "Role",          value: user.role || "user" },
+              { label: "Role",          value: user.isSystemAdmin ? "system admin" : (user.role || "user") },
             ].map(({ label, value }) => (
               <Col span={12} key={label}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>{label}</div>
@@ -563,9 +582,7 @@ export default function ManageUsers() {
       title: "Role",
       dataIndex: "role",
       key: "role",
-      render: (v, u) => u.isSystemAdmin || v === "admin"
-        ? <Tag icon={<CrownOutlined />} color="purple">Admin</Tag>
-        : <Tag color="default">User</Tag>,
+      render: (_, u) => <RoleTag user={u} />,
     },
     {
       title: "Joined",

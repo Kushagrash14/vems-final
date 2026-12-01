@@ -180,7 +180,11 @@ export default function LoginPage() {
         localStorage.setItem("user", JSON.stringify(data.user));
         setUser(data.user);
 
-        navigate(data.user.isSystemAdmin ? "/admin" : "/dashboard");
+        const goAdmin =
+          data.user.isSystemAdmin ||
+          data.user.role === "admin" ||
+          data.user.role === "executive";
+        navigate(goAdmin ? "/admin" : "/dashboard");
       } else {
         const errMsg = data.message || "Invalid code. Please try again.";
         setError(errMsg);

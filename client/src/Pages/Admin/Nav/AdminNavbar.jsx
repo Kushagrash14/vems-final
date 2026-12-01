@@ -237,16 +237,17 @@ function NavControls({ dateRange, onDateRangeChange, location, onLocationChange,
     )}
       <div style={s.divider} />
 
-      {user?.isSystemAdmin? (
+      {(user?.isSystemAdmin || user?.role === "executive") ? (
         <Select
           placeholder={<span style={{ display: "flex", alignItems: "center", gap: 4 }}><EnvironmentOutlined /> Location</span>}
           options={LOCATION_OPTIONS}
           value={location ?? undefined}
           onChange={onLocationChange}
-          allowClear ={user.isSystemAdmin} 
-        style={{ width: 130 }}
-        getPopupContainer={() => document.body}
-      />):(
+          allowClear
+          style={{ width: 130 }}
+          getPopupContainer={() => document.body}
+        />
+      ) : (
           <Input value={location} readOnly style={{ width: 130 }} />
       )}
 
@@ -377,7 +378,8 @@ export default function AdminNavbar({vehicleNumber = "", refetchDashboard, onSha
   const user = useUser()?.user || JSON.parse(localStorage.getItem("user")) || {};
 
   useEffect(() => {
-    setLocation(user?.isSystemAdmin ? DEFAULT_LOCATION : user?.location);
+    const canPickLocation = user?.isSystemAdmin || user?.role === "executive";
+    setLocation(canPickLocation ? DEFAULT_LOCATION : user?.location);
   }, [user, setLocation]);
 
   useEffect(() => {

@@ -49,12 +49,16 @@ function PageUnavailable({ label }) {
 
 
 function PageContent({ page, ...props }) {
-  const {user} = useUser();
+  const { user } = useUser();
   const isSystemAdmin = user?.isSystemAdmin || false;
-
-  console.log("User in AdminApp.jsx:", user);
+  const isExecutiveOnly = user?.role === "executive" && !user?.isSystemAdmin;
 
   const { dates, setDates, tableData, setTableData, isFetching, setIsFetching } = props;
+
+  if (isExecutiveOnly && page !== "executiveDashboard") {
+    return <ExecutiveDashboard activePage="executiveDashboard" dates={dates} tableData={tableData} loading={isFetching} />;
+  }
+
   if (page === "overview")        return <AdminDashboard activePage={page} setDates={setDates} setTableData={setTableData} setIsFetching={setIsFetching} />;
   if (page === "searchDrivers")   return <TripFinderPage  />;
   if (page === "vehiclePerformance") return <VehiclePerformanceTable activePage={page} dates={dates} tableData={tableData} loading={isFetching} />;
@@ -63,26 +67,30 @@ function PageContent({ page, ...props }) {
   if (page === "factory")         return isSystemAdmin ? <ManageFactory activePage="factory" /> : <PageUnavailable label="Access Denied" />;
   if (page === "site")            return isSystemAdmin? <ManageSite activePage="site" /> : <PageUnavailable label="Access Denied" />;
   if (page === "block")            return isSystemAdmin ? <ManageBlock activePage="block" /> : <PageUnavailable label="Access Denied" />;
-  if (page === "vehicles")        return <ManageVehicles />;
-  if (page === "settings")        return <Settings activePage="settings" />;
+  if (page === "vehicles")        return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <ManageVehicles />;
+  if (page === "settings")        return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <Settings activePage="settings" />;
   return <AdminDashboard />;
 }
 
 export default function AdminApp() {
-  const [page, setPage] = useState("overview");
-  const [user, setUser] = useState(null);
+  const { user } = useUser();
+  const isExecutiveOnly = user?.role === "executive" && !user?.isSystemAdmin;
+  const [page, setPage] = useState(() =>
+    isExecutiveOnly ? "executiveDashboard" : (localStorage.getItem("activePage") || "overview")
+  );
 
   const [dates, setDates] = useState([]);
   const [tableData, setTableData] = useState([]);
   const [isFetching, setIsFetching] = useState(false);
 
   useEffect(() => {
-    const storedPage = localStorage.getItem("activePage");
-    if (storedPage) {
-      setPage(storedPage);
+    if (isExecutiveOnly) {
+      setPage("executiveDashboard");
+      return;
     }
-  }, []);
-
+    const storedPage = localStorage.getItem("activePage");
+    if (storedPage) setPage(storedPage);
+  }, [isExecutiveOnly]);
 
   useEffect(() => {
     localStorage.setItem("activePage", page);

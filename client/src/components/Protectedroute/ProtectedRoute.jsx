@@ -19,7 +19,10 @@ export function AdminRoute({ children }) {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  if (!user.isSystemAdmin && user.role !== "admin") {
+  const canAccessAdmin =
+    user.isSystemAdmin || user.role === "admin" || user.role === "executive";
+
+  if (!canAccessAdmin) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -42,7 +45,7 @@ export function UserRoute({ children }) {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  if (user.isSystemAdmin || user.role === "admin") {
+  if (user.isSystemAdmin || user.role === "admin" || user.role === "executive") {
     return <Navigate to="/admin" replace />;
   }
 

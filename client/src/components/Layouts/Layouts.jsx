@@ -19,41 +19,54 @@ const { Text } = Typography;
 
 // ── Nav structure ────────────────────────────────────────────────────────────
 // `disabled` can be a boolean or a function(user) => boolean for per-user logic.
-const getNavItems = (user) => [
-  {
-    id: "overview",
-    label: "Dashboard",
-    icon: <AppstoreOutlined />,
-    children: [
-      { id: "overview",           label: "Overview" },
-      { id: "searchDrivers",      label: "Find Trip" },
-      { id: "vehiclePerformance", label: "Vehicle Performance" },
-      { id: "executiveDashboard", label: "Executive Dashboard" },
-    ],
-  },
-  { 
-    id: "users", 
-    label: "Manage Users", 
-    icon: <TeamOutlined /> 
-  },
-  { 
-    id: "factory", 
-    label: "Manage Factory", 
-    icon: <ShopOutlined /> ,
-    children: [
-      { id: "factory", label: "Factory" },
-      { id: "site", label: "Site" },
-      { id: "block", label: "Block" },
-    ],
-  },
-  { id: "vehicles", label: "Vehicles", icon: <CarOutlined /> },
-  {
-    id: "settings",
-    label: "Settings",
-    icon: <SettingOutlined />,
-    // disabled: !user?.isSystemAdmin, // only system admins can access Settings
-  },
-];
+const getNavItems = (user) => {
+  const isExecutiveOnly = user?.role === "executive" && !user?.isSystemAdmin;
+
+  if (isExecutiveOnly) {
+    return [
+      {
+        id: "executiveDashboard",
+        label: "Executive Dashboard",
+        icon: <AppstoreOutlined />,
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "overview",
+      label: "Dashboard",
+      icon: <AppstoreOutlined />,
+      children: [
+        { id: "overview",           label: "Overview" },
+        { id: "searchDrivers",      label: "Find Trip" },
+        { id: "vehiclePerformance", label: "Vehicle Performance" },
+        { id: "executiveDashboard", label: "Executive Dashboard" },
+      ],
+    },
+    {
+      id: "users",
+      label: "Manage Users",
+      icon: <TeamOutlined />,
+    },
+    {
+      id: "factory",
+      label: "Manage Factory",
+      icon: <ShopOutlined />,
+      children: [
+        { id: "factory", label: "Factory" },
+        { id: "site", label: "Site" },
+        { id: "block", label: "Block" },
+      ],
+    },
+    { id: "vehicles", label: "Vehicles", icon: <CarOutlined /> },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: <SettingOutlined />,
+    },
+  ];
+};
 
 // Convert NAV config -> antd Menu `items` prop, respecting `disabled`
 const buildMenuItems = (nav) =>

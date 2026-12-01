@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema({
     },
     role:{
         type:String,
-        enum:["admin","user"],
+        enum:["admin","user","executive"],
         default:"user"
     },
     phone:{
@@ -66,10 +66,10 @@ const userSchema = new mongoose.Schema({
         type: String,
         enum: ["atGate", "storeSite", "dispatchSite", "pickupSite"],
         default: function () {
-            return this.role !== "admin" ? "atGate" : undefined;
+            return this.role === "user" ? "atGate" : undefined;
         },
         required: function () {
-            return this.role !== "admin";
+            return this.role === "user";
         }
     },
 

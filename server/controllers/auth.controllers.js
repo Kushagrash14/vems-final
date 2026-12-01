@@ -26,7 +26,7 @@ export const createUser = async (req, res) => {
     const newUser = new User({
       ...req.body,
       email: emailInLower,
-      workLocation: req.body.role === "admin"? null : req.body.workLocation, // Set workLocation to null for admin
+      workLocation: ["admin", "executive"].includes(req.body.role) ? null : req.body.workLocation,
       password: hashedPassword,
     });
     
