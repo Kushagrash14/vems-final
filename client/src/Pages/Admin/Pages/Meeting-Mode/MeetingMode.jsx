@@ -112,21 +112,24 @@ function Metric({ title, data, accent }) {
   );
 }
 
-function Bars({ title, rows, tint, standardMs = PLANT_STANDARD_MS }) {
+function Bars({ title, rows, tint }) {
   const list = rows || [];
-  const max = Math.max(...list.map((r) => r.avgMs || 0), standardMs);
+  const max = Math.max(...list.map((r) => r.avgMs || 0), 1);
   return (
     <Card style={{ padding: "8px 10px", height: "100%" }}>
       <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>{title}</div>
-      <div style={{ flex: 1, display: "flex", alignItems: "flex-end", gap: 4, minHeight: 0, paddingTop: 8 }}>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 4, paddingTop: 6 }}>
         {list.map((r) => {
-          const h = Math.max(4, Math.round(((r.avgMs || 0) / max) * 100));
+          const share = Math.max(4, Math.round(((r.avgMs || 0) / max) * 100));
           const over = r.overStandard;
           return (
-            <div key={r.day} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", minWidth: 0 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: over ? "#b91c1c" : "#334155", marginBottom: 3 }}>{r.avgLabel || "00:00"}</div>
-              <div style={{ height: `${h}%`, width: "62%", maxHeight: "70%", borderRadius: "4px 4px 0 0", background: over ? "#ef4444" : tint, minHeight: 4 }} />
-              <div style={{ fontSize: 10, color: "#64748b", marginTop: 3, fontWeight: 700 }}>{r.label}</div>
+            <div key={r.day} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+              <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
+                <div style={{ flex: Math.max(100 - share, 0) }} />
+                <div style={{ fontSize: 10, fontWeight: 700, lineHeight: 1, marginBottom: 3, color: over ? "#b91c1c" : "#334155" }}>{r.avgLabel || "00:00"}</div>
+                <div style={{ flex: share, width: "58%", minHeight: 4, borderRadius: "4px 4px 0 0", background: over ? "#ef4444" : tint }} />
+              </div>
+              <div style={{ fontSize: 10, color: "#64748b", marginTop: 3, fontWeight: 700, textAlign: "center" }}>{r.label}</div>
             </div>
           );
         })}
@@ -172,22 +175,23 @@ function Trend({ title, points, color }) {
   const span = Math.max(list.length - 1, 1);
   const pts = list.map((p, i) => ({
     ...p,
-    x: (i / span) * 100,
-    y: 100 - ((p.avgMs || 0) / yMax) * 100,
+    x: 8 + (i / span) * 84,
+    y: 8 + (100 - ((p.avgMs || 0) / yMax) * 100) * 0.84,
   }));
+  const plotBottom = 92;
   const line = smoothPath(pts);
-  const area = pts.length ? `${line} L ${pts[pts.length - 1].x} 100 L ${pts[0].x} 100 Z` : "";
+  const area = pts.length ? `${line} L ${pts[pts.length - 1].x} ${plotBottom} L ${pts[0].x} ${plotBottom} Z` : "";
   const ticks = [yMax, yMax / 2, 0];
 
   return (
     <Card style={{ padding: "10px 12px 8px", height: "100%" }}>
       <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.01em" }}>{title}</div>
       <div style={{ flex: 1, minHeight: 168, marginTop: 8, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "20px 0 2px", color: "#94a3b8", fontSize: 10, fontWeight: 600, lineHeight: 1 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "6px 0 2px", color: "#94a3b8", fontSize: 10, fontWeight: 600, lineHeight: 1 }}>
           {ticks.map((tick) => <span key={tick}>{fmtAxis(tick)}</span>)}
         </div>
         <div style={{ position: "relative", minWidth: 0, minHeight: 0 }}>
-          <div style={{ position: "absolute", left: 0, right: 4, top: 18, bottom: 2 }}>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 4, bottom: 0 }}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ display: "block" }}>
               <defs>
                 <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
@@ -195,7 +199,7 @@ function Trend({ title, points, color }) {
                   <stop offset="100%" stopColor={color} stopOpacity="0.02" />
                 </linearGradient>
               </defs>
-              {[0, 50, 100].map((y) => (
+              {[8, 50, 92].map((y) => (
                 <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="#e8eef5" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               ))}
               {area ? <path d={area} fill={`url(#${gid})`} /> : null}
@@ -203,7 +207,7 @@ function Trend({ title, points, color }) {
             </svg>
             {pts.map((p) => (
               <div key={p.key || p.label} style={{ position: "absolute", left: `${p.x}%`, top: `${p.y}%`, transform: "translate(-50%, -50%)" }}>
-                <div style={{ position: "absolute", left: "50%", bottom: 9, transform: "translateX(-50%)", color, fontSize: 11, fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap" }}>{p.avgLabel || "00:00"}</div>
+                <div style={{ position: "absolute", left: "50%", bottom: 12, transform: "translateX(-50%)", color, fontSize: 10, fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap", background: "#fff", padding: "0 2px" }}>{p.avgLabel || "00:00"}</div>
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#fff", border: `2px solid ${color}`, boxSizing: "border-box" }} />
               </div>
             ))}
@@ -479,10 +483,10 @@ export default function MeetingMode() {
             </div>
             <div style={{ gridColumn: 1, gridRow: 2 }}><Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" /></div>
             <div style={{ gridColumn: 2, gridRow: 2 }}><Metric title="Inside plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" /></div>
-            <div style={{ gridColumn: 1, gridRow: 3, minHeight: 0 }}>
+            <div style={{ gridColumn: 1, gridRow: 3, minHeight: 0, height: "100%" }}>
               <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" standardMs={data?.gateWait?.standardWaitMs || GATE_STANDARD_MS} />
             </div>
-            <div style={{ gridColumn: 2, gridRow: 3, minHeight: 0 }}>
+            <div style={{ gridColumn: 2, gridRow: 3, minHeight: 0, height: "100%" }}>
               <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" standardMs={data?.plantWait?.standardWaitMs || PLANT_STANDARD_MS} />
             </div>
             <div style={{ gridColumn: 3, gridRow: "3 / span 2", minHeight: 0, height: "100%" }}>
@@ -491,10 +495,10 @@ export default function MeetingMode() {
             <div style={{ gridColumn: 4, gridRow: "3 / span 2", minHeight: 0, height: "100%" }}>
               <RankList title="Longest vehicle wait" rows={data?.topWaitTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#0369a1" />
             </div>
-            <div style={{ gridColumn: 1, gridRow: 4, minHeight: 0 }}>
+            <div style={{ gridColumn: 1, gridRow: 4, minHeight: 0, height: "100%" }}>
               <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
             </div>
-            <div style={{ gridColumn: 2, gridRow: 4, minHeight: 0 }}>
+            <div style={{ gridColumn: 2, gridRow: 4, minHeight: 0, height: "100%" }}>
               <Trend title="Inside plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
             </div>
           </div>
