@@ -445,50 +445,57 @@ export default function MeetingMode() {
           minHeight: 0,
           padding: 8,
           display: "grid",
-          gridTemplateRows: "64px minmax(0,1fr) 86px",
+          gridTemplateRows: "minmax(0,1fr) 86px",
           gap: 8,
         }}
       >
       {loading && !data ? (
-        <div style={{ gridRow: "1 / span 3", display: "grid", placeItems: "center" }}>
+        <div style={{ gridRow: "1 / span 2", display: "grid", placeItems: "center" }}>
           <Spin size="large" />
         </div>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, minHeight: 0 }}>
-            <Kpi title="Active trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
-            <Kpi title="Inside now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
-            <Kpi title="At gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
-            <Kpi title="Over 4 hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
-            <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
-          </div>
-
           <div
             style={{
               minHeight: 0,
               display: "grid",
               gridTemplateColumns: "1.15fr 1.15fr 0.95fr 0.95fr",
-              gridTemplateRows: "auto minmax(0,0.8fr) minmax(176px,1.25fr)",
+              gridTemplateRows: "64px auto minmax(0,0.85fr) minmax(156px,1.15fr)",
               gap: 8,
             }}
           >
-            <Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" />
-            <Metric title="Inside plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" />
-            <div style={{ gridColumn: 3, gridRow: "1 / span 2", minHeight: 0 }}>
+            <div style={{ gridColumn: "1 / span 2", gridRow: 1, display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
+              <Kpi title="Active trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
+              <Kpi title="Inside now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
+              <Kpi title="At gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
+              <Kpi title="Over 4 hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
+              <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
+            </div>
+            <div style={{ gridColumn: 3, gridRow: "1 / span 2", minHeight: 0, height: "100%" }}>
               <RankList title={`Last month · top customers${data?.topCustomers?.[0]?.month ? ` (${data.topCustomers[0].month})` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
             </div>
-            <div style={{ gridColumn: 4, gridRow: "1 / span 2", minHeight: 0 }}>
+            <div style={{ gridColumn: 4, gridRow: "1 / span 2", minHeight: 0, height: "100%" }}>
               <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
             </div>
-            <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" standardMs={data?.gateWait?.standardWaitMs || GATE_STANDARD_MS} />
-            <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" standardMs={data?.plantWait?.standardWaitMs || PLANT_STANDARD_MS} />
-            <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
-            <Trend title="Inside plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
-            <div style={{ gridColumn: 3, gridRow: 3, minHeight: 0 }}>
+            <div style={{ gridColumn: 1, gridRow: 2 }}><Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" /></div>
+            <div style={{ gridColumn: 2, gridRow: 2 }}><Metric title="Inside plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" /></div>
+            <div style={{ gridColumn: 1, gridRow: 3, minHeight: 0 }}>
+              <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" standardMs={data?.gateWait?.standardWaitMs || GATE_STANDARD_MS} />
+            </div>
+            <div style={{ gridColumn: 2, gridRow: 3, minHeight: 0 }}>
+              <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" standardMs={data?.plantWait?.standardWaitMs || PLANT_STANDARD_MS} />
+            </div>
+            <div style={{ gridColumn: 3, gridRow: "3 / span 2", minHeight: 0, height: "100%" }}>
               <RankList title="Longest supplier wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
             </div>
-            <div style={{ gridColumn: 4, gridRow: 3, minHeight: 0 }}>
+            <div style={{ gridColumn: 4, gridRow: "3 / span 2", minHeight: 0, height: "100%" }}>
               <RankList title="Longest vehicle wait" rows={data?.topWaitTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#0369a1" />
+            </div>
+            <div style={{ gridColumn: 1, gridRow: 4, minHeight: 0 }}>
+              <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
+            </div>
+            <div style={{ gridColumn: 2, gridRow: 4, minHeight: 0 }}>
+              <Trend title="Inside plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
             </div>
           </div>
 
