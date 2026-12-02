@@ -6,8 +6,16 @@ import { useDashboard } from "../../../../Global/Dashboard-Context/DashboardProv
 
 const { Text } = Typography;
 const REFRESH_MS = 30_000;
-const STANDARD = "04:00";
-const STANDARD_MS = 4 * 60 * 60 * 1000;
+const GATE_STANDARD_MS = 10 * 60 * 1000;
+const PLANT_STANDARD_MS = 4 * 60 * 60 * 1000;
+
+function formatGap(ms) {
+  const mins = Math.round(Math.abs(ms) / 60000);
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const rest = mins % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
 
 const LOCATION_OPTIONS = [
   { value: "SUPA", label: "Supa" },
@@ -80,16 +88,19 @@ function Kpi({ title, value, sub, icon, color, bg }) {
 }
 
 function Metric({ title, data, accent }) {
-  const over = data?.overTimeCount || 0;
+  const standardMs = data?.standardWaitMs || 0;
+  const actualMs = data?.actualAvgMs || 0;
+  const overMin = Math.round((actualMs - standardMs) / 60000);
+  const over = overMin > 0;
   const cells = [
-    ["Standard", STANDARD, "#1d4ed8", "#eff6ff"],
-    ["Actual avg", data?.actualAvgLabel || "00:00", "#0f172a", "#f8fafc"],
-    ["Over 4h", over, over ? "#b91c1c" : "#15803d", over ? "#fef2f2" : "#f0fdf4"],
+    ["Standard", data?.standardWaitLabel || "—", "#1d4ed8", "#eff6ff"],
+    ["Actual avg", data?.actualAvgLabel || "00:00", over ? "#c2410c" : "#0f172a", over ? "#fff7ed" : "#f8fafc"],
+    [over ? "Over" : "Under", over || overMin < 0 ? formatGap(actualMs - standardMs) : "0 min", over ? "#b91c1c" : "#15803d", over ? "#fef2f2" : "#f0fdf4"],
   ];
   return (
     <Card accent={accent} style={{ padding: "8px 10px" }}>
       <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a", marginBottom: 6 }}>{title}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 0.7fr", gap: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
         {cells.map(([label, val, color, bg]) => (
           <div key={label} style={{ background: bg, borderRadius: 8, padding: "6px 8px" }}>
             <div style={{ fontSize: 10, color: "#64748b", fontWeight: 700 }}>{label}</div>
@@ -101,9 +112,9 @@ function Metric({ title, data, accent }) {
   );
 }
 
-function Bars({ title, rows, tint }) {
+function Bars({ title, rows, tint, standardMs = PLANT_STANDARD_MS }) {
   const list = rows || [];
-  const max = Math.max(...list.map((r) => r.avgMs || 0), STANDARD_MS);
+  const max = Math.max(...list.map((r) => r.avgMs || 0), standardMs);
   return (
     <Card style={{ padding: "8px 10px", height: "100%" }}>
       <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>{title}</div>
@@ -360,7 +371,7 @@ export default function MeetingMode() {
               <span style={{ fontWeight: 500, color: "#64748b" }}> — </span>
               <span style={{ fontWeight: 500 }}>Vehicle Entry Management System</span>
             </div>
-            <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Standard {STANDARD}</div>
+            <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Gate 10 min · Inside 4 hr</div>
           </div>
         </div>
         <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#334155" }}>{clock}</div>
@@ -469,8 +480,8 @@ export default function MeetingMode() {
             <div style={{ gridColumn: 4, gridRow: "1 / span 2", minHeight: 0 }}>
               <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
             </div>
-            <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" />
-            <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" />
+            <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" standardMs={data?.gateWait?.standardWaitMs || GATE_STANDARD_MS} />
+            <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" standardMs={data?.plantWait?.standardWaitMs || PLANT_STANDARD_MS} />
             <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
             <Trend title="Inside plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
             <div style={{ gridColumn: 3, gridRow: 3, minHeight: 0 }}>

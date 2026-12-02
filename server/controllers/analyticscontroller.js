@@ -2753,9 +2753,11 @@ export const downloadExecutiveDashboardExcel = asyncHandler(async (req, res) => 
 
 /* ------------------------------------------------------------------------ */
 /*  GET /analytics/meeting-mode/:location                                   */
-/*  Live Meeting Mode board — standard wait SLA = 4 hours.                  */
+/*  Gate standard is 10 minutes. Inside plant standard is 4 hours.          */
 /* ------------------------------------------------------------------------ */
-const MEETING_STANDARD_MS = FOUR_HOURS_MS;
+const GATE_STANDARD_MS = 10 * 60 * 1000;
+const PLANT_STANDARD_MS = FOUR_HOURS_MS;
+const MEETING_STANDARD_MS = PLANT_STANDARD_MS;
 
 function formatWaitDuration(ms) {
   if (ms == null || Number.isNaN(ms) || ms < 0) return "00:00";
@@ -3023,7 +3025,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     }
   }
 
-  const seriesFromMap = (map, startDate, days) => {
+  const seriesFromMap = (map, startDate, days, standardMs) => {
     const out = [];
     for (let i = days - 1; i >= 0; i -= 1) {
       const d = new Date(startDate);
@@ -3037,7 +3039,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
         avgMs: avg,
         avgLabel: formatWaitDuration(avg),
         count: hit?.count || 0,
-        overStandard: avg >= MEETING_STANDARD_MS,
+        overStandard: avg >= standardMs,
       });
     }
     return out;
@@ -3062,8 +3064,8 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     return out;
   };
 
-  const dailyGateWait = seriesFromMap(gateDayMap, todayStart, 7);
-  const dailyPlantWait = seriesFromMap(plantDayMap, todayStart, 7);
+  const dailyGateWait = seriesFromMap(gateDayMap, todayStart, 7, GATE_STANDARD_MS);
+  const dailyPlantWait = seriesFromMap(plantDayMap, todayStart, 7, PLANT_STANDARD_MS);
   const monthlyGateWait = monthSeries(gateMonthMap);
   const monthlyPlantWait = monthSeries(plantMonthMap);
 
@@ -3143,7 +3145,8 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     },
     gateWait: {
       label: "Gate Waiting (Outside)",
-      standardWaitLabel: formatWaitDuration(MEETING_STANDARD_MS),
+      standardWaitMs: GATE_STANDARD_MS,
+      standardWaitLabel: "10 min",
       actualAvgMs: gateAvg,
       actualAvgLabel: formatWaitDuration(gateAvg),
       waitingCount: gateWaiters.length,
@@ -3151,7 +3154,8 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     },
     plantWait: {
       label: "Inside plant wait",
-      standardWaitLabel: formatWaitDuration(MEETING_STANDARD_MS),
+      standardWaitMs: PLANT_STANDARD_MS,
+      standardWaitLabel: "4 hr",
       actualAvgMs: plantAvg,
       actualAvgLabel: formatWaitDuration(plantAvg),
       waitingCount: plantWaiters.length,
