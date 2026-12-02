@@ -35,9 +35,9 @@ function useClock() {
   return `${d}  |  ${t}`;
 }
 
-function Icon({ d, color = "#2563eb" }) {
+function Icon({ d, color = "#2563eb", size = 18 }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d={d} />
     </svg>
   );
@@ -75,14 +75,14 @@ function Card({ children, style, accent }) {
 
 function Kpi({ title, value, sub, icon, color, bg }) {
   return (
-    <Card style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: "8px 10px", minWidth: 0 }}>
-      <div style={{ width: 36, height: 36, borderRadius: 10, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-        <Icon d={icon} color={color} />
+    <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "10px 14px", minWidth: 0 }}>
+      <div style={{ width: 42, height: 42, borderRadius: 12, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
+        <Icon d={icon} color={color} size={22} />
       </div>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em" }}>{title}</div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
-        {sub ? <div style={{ fontSize: 10, color: "#94a3b8" }}>{sub}</div> : null}
+        <div style={{ fontSize: 13, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em" }}>{title}</div>
+        <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
+        {sub ? <div style={{ fontSize: 11, color: "#94a3b8" }}>{sub}</div> : null}
       </div>
     </Card>
   );
@@ -471,7 +471,7 @@ export default function MeetingMode() {
               gap: 8,
             }}
           >
-            <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "64px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
+            <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "84px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
                 <Kpi title="Active Trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
                 <Kpi title="Inside Now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
