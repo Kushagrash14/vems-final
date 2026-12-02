@@ -256,10 +256,6 @@ export default function MeetingMode() {
   const factories = data?.factoryStatus || [];
   const overPlants = factories.filter((f) => f.overTimeCount > 0).slice(0, 4);
   const worst = [...factories].sort((a, b) => (b.worstWaitMs || 0) - (a.worstWaitMs || 0)).slice(0, 3);
-  const overSuppliers = [...(data?.topWaitSuppliers || [])]
-    .filter((s) => s.overTimeCount > 0)
-    .sort((a, b) => b.overTimeCount - a.overTimeCount)
-    .slice(0, 8);
   const overTrucks = (data?.topWaitTrucks || []).filter((t) => t.overStandard).slice(0, 8);
 
   return (
@@ -365,7 +361,7 @@ export default function MeetingMode() {
             <Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" />
             <Metric title="Plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" />
             <div style={{ gridColumn: 3, gridRow: "1 / span 2", minHeight: 0 }}>
-              <RankList title="Suppliers over 4h" rows={overSuppliers} nameKey="supplier" valueKey="overTimeCount" accent="#b91c1c" />
+              <RankList title="Customers · vehicles now" rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
             </div>
             <div style={{ gridColumn: 4, gridRow: "1 / span 2", minHeight: 0 }}>
               <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />

@@ -2908,6 +2908,27 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     if (t.vehicleId?.transporterName) supplierSet.add(String(t.vehicleId.transporterName).trim());
   }
 
+  const customerVehicles = {};
+  for (const trip of activeTrips) {
+    const names = new Set();
+    for (const material of trip.materials || []) {
+      const customer = String(material?.customer || "").trim();
+      if (customer) names.add(customer);
+    }
+    const externalCustomer = String(trip.externalDestination || "").trim();
+    if (externalCustomer) names.add(externalCustomer);
+    const vehicleKey = String(trip.vehicleId?._id || trip.vehicleId || trip._id);
+    for (const name of names) {
+      if (!customerVehicles[name]) customerVehicles[name] = new Set();
+      customerVehicles[name].add(vehicleKey);
+    }
+  }
+  const topCustomers = Object.entries(customerVehicles)
+    .map(([customer, vehicles]) => ({ customer, vehicleCount: vehicles.size }))
+    .sort((a, b) => b.vehicleCount - a.vehicleCount)
+    .slice(0, 10)
+    .map((row, index) => ({ rank: index + 1, ...row }));
+
   const gateWaiters = [];
   const plantWaiters = [];
   const allWaitRows = [];
@@ -3131,6 +3152,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     monthlyPlantWait,
     topWaitTrucks,
     topWaitSuppliers,
+    topCustomers,
     today: todayCounts,
     factoryStatus,
   });
