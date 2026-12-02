@@ -501,17 +501,15 @@ export default function MeetingMode() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
-            <Card style={{ padding: "10px 12px", background: "linear-gradient(180deg,#f8fffb 0%,#fff 40%)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ width: 28, height: 28, borderRadius: 8, background: "#15803d", display: "grid", placeItems: "center" }}><Icon d={ICONS.truck} color="#fff" /></div>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Today</div>
-                    <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.activeVehicles || 0} active · {k.waitingTotal || 0} waiting</div>
-                  </div>
+            <Card style={{ height: "100%", padding: "10px 12px", background: "linear-gradient(180deg,#f8fffb 0%,#fff 40%)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <div style={{ width: 28, height: 28, borderRadius: 8, background: "#15803d", display: "grid", placeItems: "center" }}><Icon d={ICONS.truck} color="#fff" /></div>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Today</div>
+                  <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.activeVehicles || 0} active · {k.waitingTotal || 0} waiting</div>
                 </div>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
+              <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gridTemplateRows: "1fr 1fr", gap: 6 }}>
                 {[
                   ["Begin", data?.today?.begins, "#15803d", "#f0fdf4"],
                   ["Check In", data?.today?.checkins, "#1d4ed8", "#eff6ff"],
@@ -522,24 +520,22 @@ export default function MeetingMode() {
                   ["Enroute", k.enroute, "#0369a1", "#f0f9ff"],
                   ["Over 4h", k.overTimeTotal, "#b91c1c", "#fef2f2"],
                 ].map(([label, value, color, bg]) => (
-                  <div key={label} style={{ background: bg, borderRadius: 8, padding: "5px 7px", minWidth: 0 }}>
+                  <div key={label} style={{ background: bg, borderRadius: 8, padding: "6px 8px", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
                     <div style={{ fontSize: 10, fontWeight: 700, color, letterSpacing: "0.01em" }}>{label}</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
                   </div>
                 ))}
               </div>
             </Card>
-            <Card style={{ padding: "10px 12px", background: "linear-gradient(180deg,#fff8f8 0%,#fff 40%)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ width: 28, height: 28, borderRadius: 8, background: "#b91c1c", display: "grid", placeItems: "center" }}><Icon d={ICONS.alert} color="#fff" /></div>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Plants Over 4 Hours</div>
-                    <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.overTimeTotal || 0} vehicles over standard</div>
-                  </div>
+            <Card style={{ height: "100%", padding: "10px 12px", background: "linear-gradient(180deg,#fff8f8 0%,#fff 40%)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <div style={{ width: 28, height: 28, borderRadius: 8, background: "#b91c1c", display: "grid", placeItems: "center" }}><Icon d={ICONS.alert} color="#fff" /></div>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Plants Over 4 Hours</div>
+                  <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.overTimeTotal || 0} vehicles over standard</div>
                 </div>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 6 }}>
                 {overPlants.length ? overPlants.map((f) => (
                   <div key={f.factoryId} style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 8px", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                     <div style={{ minWidth: 0 }}>
@@ -547,7 +543,7 @@ export default function MeetingMode() {
                       <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.location || "Plant"} · waiting {f.waitingCount}</div>
                     </div>
                     <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: "#b91c1c", lineHeight: 1 }}>{f.overTimeCount}</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: "#b91c1c", lineHeight: 1 }}>{f.overTimeCount}</div>
                       <div style={{ fontSize: 9, fontWeight: 700, color: "#b91c1c" }}>OVER</div>
                     </div>
                   </div>
@@ -555,7 +551,7 @@ export default function MeetingMode() {
               </div>
             </Card>
             {worst.map((f) => (
-              <Card key={f.factoryId} style={{ padding: "10px 12px", background: f.worstVehicle ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "#fff", borderColor: f.worstVehicle ? "#fecaca" : "#e6ebf2" }}>
+              <Card key={f.factoryId} style={{ height: "100%", padding: "10px 12px", background: f.worstVehicle ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "#fff", borderColor: f.worstVehicle ? "#fecaca" : "#e6ebf2" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                     <div style={{ width: 26, height: 26, borderRadius: 8, background: f.worstVehicle ? "#b91c1c" : "#15803d", display: "grid", placeItems: "center", flexShrink: 0 }}>
@@ -570,22 +566,24 @@ export default function MeetingMode() {
                     {f.worstVehicle ? "WORST" : "CLEAR"}
                   </div>
                 </div>
-                {f.worstVehicle ? (
-                  <>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em", marginTop: 8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstVehicle}</div>
-                    <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
-                    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, marginTop: 6 }}>
-                      <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>{f.waitingCount} waiting · {f.overTimeCount} over</div>
-                      <div style={{ fontSize: 18, fontWeight: 800, color: "#b91c1c", lineHeight: 1, flexShrink: 0 }}>{f.worstWaitLabel}</div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: "#15803d", marginTop: 10 }}>No vehicle</div>
-                    <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, marginTop: 2 }}>No delay right now</div>
-                    <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700, marginTop: 8 }}>{f.waitingCount || 0} waiting</div>
-                  </>
-                )}
+                <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+                  {f.worstVehicle ? (
+                    <>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstVehicle}</div>
+                      <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
+                      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
+                        <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>{f.waitingCount} waiting · {f.overTimeCount} over</div>
+                        <div style={{ fontSize: 22, fontWeight: 800, color: "#b91c1c", lineHeight: 1, flexShrink: 0 }}>{f.worstWaitLabel}</div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: "#15803d" }}>No vehicle</div>
+                      <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, marginTop: 2 }}>No delay right now</div>
+                      <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700, marginTop: 8 }}>{f.waitingCount || 0} waiting</div>
+                    </>
+                  )}
+                </div>
               </Card>
             ))}
           </div>
