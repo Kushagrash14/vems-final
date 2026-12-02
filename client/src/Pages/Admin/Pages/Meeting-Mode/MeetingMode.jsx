@@ -276,7 +276,7 @@ export default function MeetingMode() {
         boxSizing: "border-box",
         background: "#eef2f6",
         display: "grid",
-        gridTemplateRows: "60px minmax(0,1fr)",
+        gridTemplateRows: "64px minmax(0,1fr)",
         overflow: "hidden",
         fontFamily: "Segoe UI, sans-serif",
         color: "#0f172a",
@@ -301,9 +301,9 @@ export default function MeetingMode() {
             style={{ height: 36, width: "auto", objectFit: "contain", display: "block" }}
           />
           <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.02em" }}>VEMS</div>
-            <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>Meeting Mode · Standard {STANDARD}</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.05, letterSpacing: "0.14em" }}>V.E.M.S</div>
+            <div style={{ fontSize: 11, color: "#334155", fontWeight: 600, letterSpacing: "0.01em", marginTop: 2 }}>Vehicle Entry Management System</div>
           </div>
         </div>
         <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#334155" }}>{clock}</div>
