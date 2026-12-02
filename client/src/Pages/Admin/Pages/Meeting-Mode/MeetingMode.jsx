@@ -154,69 +154,57 @@ function smoothPath(pts) {
   return d;
 }
 
-function monthTick(p) {
-  if (!p?.key || !/^\d{4}-\d{2}$/.test(p.key)) return p?.label || "";
-  const [year, month] = p.key.split("-");
-  const name = new Date(Number(year), Number(month) - 1, 1).toLocaleString("en-US", { month: "short" });
-  return `${name} '${year.slice(2)}`;
-}
-
 function Trend({ title, points, color }) {
   const list = points || [];
   const gid = `fill-${title.replace(/[^a-z0-9]/gi, "")}`;
   const yMax = niceCeilMs(Math.max(...list.map((p) => p.avgMs || 0), 3600000));
-  const W = 360;
-  const H = 188;
-  const L = 32;
-  const R = 14;
-  const T = 22;
-  const B = 24;
-  const plotW = W - L - R;
-  const plotH = H - T - B;
   const span = Math.max(list.length - 1, 1);
   const pts = list.map((p, i) => ({
     ...p,
-    x: L + (i / span) * plotW,
-    y: T + plotH - ((p.avgMs || 0) / yMax) * plotH,
+    x: (i / span) * 100,
+    y: 100 - ((p.avgMs || 0) / yMax) * 100,
   }));
   const line = smoothPath(pts);
-  const base = T + plotH;
-  const area = pts.length ? `${line} L ${pts[pts.length - 1].x} ${base} L ${pts[0].x} ${base} Z` : "";
+  const area = pts.length ? `${line} L ${pts[pts.length - 1].x} 100 L ${pts[0].x} 100 Z` : "";
   const ticks = [yMax, yMax / 2, 0];
 
   return (
     <Card style={{ padding: "10px 12px 8px", height: "100%" }}>
       <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.01em" }}>{title}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ flex: 1, minHeight: 0, marginTop: 4 }}>
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.22" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.03" />
-          </linearGradient>
-        </defs>
-        {ticks.map((tick) => {
-          const y = T + plotH - (tick / yMax) * plotH;
-          return (
-            <g key={tick}>
-              <line x1={L} y1={y} x2={W - R} y2={y} stroke="#eef2f6" strokeWidth="1" />
-              <text x={L - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8" fontFamily="Segoe UI, sans-serif">{fmtAxis(tick)}</text>
-            </g>
-          );
-        })}
-        {area ? <path d={area} fill={`url(#${gid})`} /> : null}
-        {line ? <path d={line} fill="none" stroke={color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" /> : null}
-        {pts.map((p) => {
-          const label = p.avgLabel || "00:00";
-          const labelY = Math.max(12, p.y - 14);
-          return (
-            <g key={p.key || p.label}>
-              <circle cx={p.x} cy={p.y} r="3.5" fill="#fff" stroke={color} strokeWidth="2" />
-              <text x={p.x} y={labelY} textAnchor="middle" fontSize="10" fontWeight="700" fill={color} fontFamily="Segoe UI, sans-serif" stroke="#fff" strokeWidth="3" paintOrder="stroke">{label}</text>
-              <text x={p.x} y={H - 6} textAnchor="middle" fontSize="9" fill="#64748b" fontFamily="Segoe UI, sans-serif">{monthTick(p)}</text>
-            </g>
-          );
-        })}
-      </svg>
+      <div style={{ flex: 1, minHeight: 168, marginTop: 8, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "20px 0 2px", color: "#94a3b8", fontSize: 10, fontWeight: 600, lineHeight: 1 }}>
+          {ticks.map((tick) => <span key={tick}>{fmtAxis(tick)}</span>)}
+        </div>
+        <div style={{ position: "relative", minWidth: 0, minHeight: 0 }}>
+          <div style={{ position: "absolute", left: 0, right: 4, top: 18, bottom: 2 }}>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ display: "block" }}>
+              <defs>
+                <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity="0.2" />
+                  <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              {[0, 50, 100].map((y) => (
+                <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="#e8eef5" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              ))}
+              {area ? <path d={area} fill={`url(#${gid})`} /> : null}
+              {line ? <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /> : null}
+            </svg>
+            {pts.map((p) => (
+              <div key={p.key || p.label} style={{ position: "absolute", left: `${p.x}%`, top: `${p.y}%`, transform: "translate(-50%, -50%)" }}>
+                <div style={{ position: "absolute", left: "50%", bottom: 9, transform: "translateX(-50%)", color, fontSize: 11, fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap" }}>{p.avgLabel || "00:00"}</div>
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#fff", border: `2px solid ${color}`, boxSizing: "border-box" }} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div />
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(list.length, 1)}, 1fr)`, color: "#64748b", fontSize: 10, fontWeight: 600, paddingRight: 4 }}>
+          {list.map((p) => (
+            <span key={p.key || p.label} style={{ textAlign: "center" }}>{p.label}</span>
+          ))}
+        </div>
+      </div>
     </Card>
   );
 }
@@ -469,7 +457,7 @@ export default function MeetingMode() {
               minHeight: 0,
               display: "grid",
               gridTemplateColumns: "1.15fr 1.15fr 0.95fr 0.95fr",
-              gridTemplateRows: "auto minmax(0,0.85fr) minmax(148px,1.2fr)",
+              gridTemplateRows: "auto minmax(0,0.8fr) minmax(176px,1.25fr)",
               gap: 8,
             }}
           >
