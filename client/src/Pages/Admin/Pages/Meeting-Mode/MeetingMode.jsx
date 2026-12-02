@@ -7,6 +7,8 @@ import { useDashboard } from "../../../../Global/Dashboard-Context/DashboardProv
 const { Text } = Typography;
 const REFRESH_MS = 30_000;
 
+const headingStyle = { fontSize: 15, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.02em", lineHeight: 1.15 };
+
 function formatGap(ms) {
   const mins = Math.round(Math.abs(ms) / 60000);
   if (mins < 60) return `${mins} min`;
@@ -77,7 +79,7 @@ function Kpi({ title, value, sub, icon, color, bg }) {
         <Icon d={icon} color={color} />
       </div>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600 }}>{title}</div>
+        <div style={{ fontSize: 12, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em" }}>{title}</div>
         <div style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
         {sub ? <div style={{ fontSize: 10, color: "#94a3b8" }}>{sub}</div> : null}
       </div>
@@ -85,19 +87,20 @@ function Kpi({ title, value, sub, icon, color, bg }) {
   );
 }
 
-function Metric({ title, data, accent }) {
+function Metric({ title, hint, data, accent }) {
   const toMin = (ms) => Math.floor((ms || 0) / 60000);
   const diffMin = toMin(data?.actualAvgMs) - toMin(data?.standardWaitMs);
   const over = diffMin > 0;
   const gap = diffMin === 0 ? "0 min" : formatGap(Math.abs(diffMin) * 60000);
   const cells = [
     ["Standard", data?.standardWaitLabel || "—", "#1d4ed8", "#eff6ff"],
-    ["Actual avg", data?.actualAvgLabel || "00:00", over ? "#c2410c" : "#0f172a", over ? "#fff7ed" : "#f8fafc"],
+    ["Actual Avg", data?.actualAvgLabel || "00:00", over ? "#c2410c" : "#0f172a", over ? "#fff7ed" : "#f8fafc"],
     [over ? "Over" : "Under", gap, over ? "#b91c1c" : "#15803d", over ? "#fef2f2" : "#f0fdf4"],
   ];
   return (
     <Card accent={accent} style={{ padding: "8px 10px" }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a", marginBottom: 6 }}>{title}</div>
+      <div style={{ ...headingStyle, marginBottom: hint ? 1 : 6 }}>{title}</div>
+      {hint ? <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, marginBottom: 6 }}>{hint}</div> : null}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
         {cells.map(([label, val, color, bg]) => (
           <div key={label} style={{ background: bg, borderRadius: 8, padding: "6px 8px" }}>
@@ -115,7 +118,7 @@ function Bars({ title, rows, tint }) {
   const max = Math.max(...list.map((r) => r.avgMs || 0), 1);
   return (
     <Card style={{ padding: "8px 10px", height: "100%" }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>{title}</div>
+      <div style={{ ...headingStyle, marginBottom: 2 }}>{title}</div>
       <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 4, paddingTop: 6 }}>
         {list.map((r) => {
           const share = Math.max(4, Math.round(((r.avgMs || 0) / max) * 100));
@@ -183,7 +186,7 @@ function Trend({ title, points, color }) {
 
   return (
     <Card style={{ padding: "10px 12px 8px", height: "100%" }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.01em" }}>{title}</div>
+      <div style={{ ...headingStyle, marginBottom: 2 }}>{title}</div>
       <div style={{ flex: 1, minHeight: 0, marginTop: 8, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "6px 0 2px", color: "#94a3b8", fontSize: 10, fontWeight: 600, lineHeight: 1 }}>
           {ticks.map((tick) => <span key={tick}>{fmtAxis(tick)}</span>)}
@@ -246,7 +249,7 @@ function Pill({ children, hot }) {
 function RankList({ title, rows, nameKey, valueKey, accent }) {
   return (
     <Card accent={accent} style={{ height: "100%" }}>
-      <div style={{ padding: "6px 10px", fontSize: 12, fontWeight: 800, color: "#0f172a", borderBottom: "1px solid #eef2f6", background: "#fafbfc" }}>
+      <div style={{ padding: "8px 12px", ...headingStyle, borderBottom: "1px solid #eef2f6", background: "#fafbfc" }}>
         {title}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
@@ -278,7 +281,7 @@ function RankList({ title, rows, nameKey, valueKey, accent }) {
 function Stat({ label, value }) {
   return (
     <div style={{ textAlign: "center", minWidth: 0 }}>
-      <div style={{ fontSize: 10, color: "#64748b", fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{label}</div>
       <div style={{ fontSize: 18, fontWeight: 800, color: "#0f172a" }}>{value ?? 0}</div>
     </div>
   );
@@ -475,42 +478,42 @@ export default function MeetingMode() {
           >
             <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "64px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
-                <Kpi title="Active trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
-                <Kpi title="Inside now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
-                <Kpi title="At gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
-                <Kpi title="Over 4 hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
+                <Kpi title="Active Trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
+                <Kpi title="Inside Now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
+                <Kpi title="At Gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
+                <Kpi title="Over 4 Hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
                 <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, minWidth: 0 }}>
-                <Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" />
-                <Metric title="Inside plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" />
+                <Metric title="Gate Wait" hint="Arrived to check-in" data={data?.gateWait} accent="#2563eb" />
+                <Metric title="Inside Plant Wait" hint="Check-in to load" data={data?.plantWait} accent="#0f766e" />
               </div>
               <div style={{ minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" />
-                <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" />
+                <Bars title="Gate Wait · Last 7 Days" rows={data?.dailyGateWait} tint="#3b82f6" />
+                <Bars title="Inside Plant Wait · Last 7 Days" rows={data?.dailyPlantWait} tint="#14b8a6" />
               </div>
               <div style={{ minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
-                <Trend title="Inside plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
+                <Trend title="Gate Wait · 6 Months" points={data?.monthlyGateWait} color="#2563eb" />
+                <Trend title="Inside Plant Wait · 6 Months" points={data?.monthlyPlantWait} color="#0f766e" />
               </div>
             </div>
             <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 8 }}>
-              <RankList title={`Last month · top customers${data?.topCustomers?.[0]?.month ? ` (${data.topCustomers[0].month})` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
-              <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
-              <RankList title="Longest supplier wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
-              <RankList title="Longest vehicle wait" rows={data?.topWaitTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#0369a1" />
+              <RankList title={`Top Customers${data?.topCustomers?.[0]?.month ? ` · ${data.topCustomers[0].month}` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
+              <RankList title="Vehicles Over 4 Hours" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
+              <RankList title="Longest Supplier Wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
+              <RankList title="Longest Vehicle Wait" rows={data?.topWaitTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#0369a1" />
             </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
             <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-around", padding: "0 8px" }}>
-              <Stat label="Today begin" value={data?.today?.begins} />
-              <Stat label="Check in" value={data?.today?.checkins} />
-              <Stat label="Check out" value={data?.today?.checkouts} />
+              <Stat label="Today Begin" value={data?.today?.begins} />
+              <Stat label="Check In" value={data?.today?.checkins} />
+              <Stat label="Check Out" value={data?.today?.checkouts} />
               <Stat label="Inside" value={k.insideNow} />
             </Card>
             <Card style={{ padding: "8px 10px" }}>
-              <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 4 }}>Plants over 4h</div>
+              <div style={{ ...headingStyle, fontSize: 14, marginBottom: 4 }}>Plants Over 4 Hours</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }}>
                 {overPlants.length ? overPlants.map((f) => (
                   <div key={f.factoryId} style={{ fontSize: 12 }}>
