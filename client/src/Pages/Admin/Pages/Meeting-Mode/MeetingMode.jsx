@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Spin, Select, message, Dropdown, Avatar, Badge, Button, Typography } from "antd";
-import { BellOutlined, UserOutlined, LogoutOutlined, DownOutlined } from "@ant-design/icons";
+import { Spin, Select, message, Dropdown, Avatar, Typography } from "antd";
+import { UserOutlined, LogoutOutlined, DownOutlined } from "@ant-design/icons";
 import api from "../../../../../services/API/Api/api";
 import { useDashboard } from "../../../../Global/Dashboard-Context/DashboardProvider";
 
@@ -339,14 +339,7 @@ export default function MeetingMode() {
             onChange={(v) => setPlantId(v)}
             getPopupContainer={() => document.body}
           />
-          <div style={{ width: 1, height: 22, background: "#e2e8f0" }} />
-          <Badge dot offset={[-2, 2]}>
-            <Button
-              shape="circle"
-              icon={<BellOutlined style={{ fontSize: 15 }} />}
-              style={{ border: "1px solid #f0f0f0", color: "#595959" }}
-            />
-          </Badge>
+          <div style={{ width: 1, height: 18, background: "#e2e8f0" }} />
           <Dropdown
             menu={{
               items: [
@@ -367,13 +360,13 @@ export default function MeetingMode() {
             trigger={["click"]}
             placement="bottomRight"
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-              <Avatar size={30} icon={<UserOutlined />} style={{ backgroundColor: "#077A7D" }} />
-              <div style={{ lineHeight: 1.15 }}>
-                <Text strong style={{ fontSize: 13, display: "block" }}>{user?.name || "System Admin"}</Text>
-                <Text type="secondary" style={{ fontSize: 11 }}>Administrator</Text>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+              <Avatar size={24} icon={<UserOutlined style={{ fontSize: 12 }} />} style={{ backgroundColor: "#077A7D" }} />
+              <div style={{ lineHeight: 1.1 }}>
+                <Text strong style={{ fontSize: 12, display: "block" }}>{user?.name || "System Admin"}</Text>
+                <Text type="secondary" style={{ fontSize: 10 }}>Administrator</Text>
               </div>
-              <DownOutlined style={{ fontSize: 12, color: "#8c8c8c" }} />
+              <DownOutlined style={{ fontSize: 10, color: "#8c8c8c" }} />
             </div>
           </Dropdown>
         </div>
