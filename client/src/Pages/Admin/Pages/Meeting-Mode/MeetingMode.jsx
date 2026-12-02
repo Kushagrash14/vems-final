@@ -462,7 +462,7 @@ export default function MeetingMode() {
             }}
           >
             <Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" />
-            <Metric title="Plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" />
+            <Metric title="Inside plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" />
             <div style={{ gridColumn: 3, gridRow: "1 / span 2", minHeight: 0 }}>
               <RankList title={`Last month · top customers${data?.topCustomers?.[0]?.month ? ` (${data.topCustomers[0].month})` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
             </div>
@@ -470,9 +470,9 @@ export default function MeetingMode() {
               <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
             </div>
             <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" />
-            <Bars title="Plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" />
+            <Bars title="Inside plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" />
             <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
-            <Trend title="Plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
+            <Trend title="Inside plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
             <div style={{ gridColumn: 3, gridRow: 3, minHeight: 0 }}>
               <RankList title="Longest supplier wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
             </div>

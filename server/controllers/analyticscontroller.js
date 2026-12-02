@@ -3150,7 +3150,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
       overTimeCount: gateWaiters.filter((r) => r.overStandard).length,
     },
     plantWait: {
-      label: "Plant Waiting (Inside)",
+      label: "Inside plant wait",
       standardWaitLabel: formatWaitDuration(MEETING_STANDARD_MS),
       actualAvgMs: plantAvg,
       actualAvgLabel: formatWaitDuration(plantAvg),
