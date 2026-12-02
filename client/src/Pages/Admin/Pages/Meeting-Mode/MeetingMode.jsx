@@ -107,7 +107,7 @@ function Bars({ title, rows, tint }) {
   return (
     <Card style={{ padding: "8px 10px", height: "100%" }}>
       <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>{title}</div>
-      <div style={{ flex: 1, display: "flex", alignItems: "flex-end", gap: 8, minHeight: 0, paddingTop: 8 }}>
+      <div style={{ flex: 1, display: "flex", alignItems: "flex-end", gap: 4, minHeight: 0, paddingTop: 8 }}>
         {list.map((r) => {
           const h = Math.max(4, Math.round(((r.avgMs || 0) / max) * 100));
           const over = r.overStandard;
@@ -144,12 +144,15 @@ function Trend({ title, points, color }) {
         <polygon points={area} fill={color} opacity="0.18" />
         <polyline points={line} fill="none" stroke={color} strokeWidth="2.5" />
         {pts.map((p, i) => (
-          <circle key={list[i].label} cx={p[0]} cy={p[1]} r="3" fill="#fff" stroke={color} strokeWidth="2" />
+          <circle key={list[i].key || list[i].label} cx={p[0]} cy={p[1]} r="3" fill="#fff" stroke={color} strokeWidth="2" />
         ))}
       </svg>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#64748b", fontWeight: 700 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(list.length, 1)}, 1fr)`, fontSize: 9, color: "#64748b", fontWeight: 700, textAlign: "center" }}>
         {list.map((p) => (
-          <span key={p.label}>{p.label} · {p.avgLabel || "00:00"}</span>
+          <span key={p.key || p.label} style={{ lineHeight: 1.15 }}>
+            <span style={{ display: "block" }}>{p.label}</span>
+            <span style={{ display: "block" }}>{p.avgLabel || "00:00"}</span>
+          </span>
         ))}
       </div>
     </Card>
@@ -416,10 +419,10 @@ export default function MeetingMode() {
             <div style={{ gridColumn: 4, gridRow: "1 / span 2", minHeight: 0 }}>
               <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
             </div>
-            <Bars title="Gate wait · last 5 days" rows={data?.dailyGateWait} tint="#3b82f6" />
-            <Bars title="Plant wait · last 5 days" rows={data?.dailyPlantWait} tint="#14b8a6" />
-            <Trend title="Gate wait · 3 months" points={data?.monthlyGateWait} color="#2563eb" />
-            <Trend title="Plant wait · 3 months" points={data?.monthlyPlantWait} color="#0f766e" />
+            <Bars title="Gate wait · last 7 days" rows={data?.dailyGateWait} tint="#3b82f6" />
+            <Bars title="Plant wait · last 7 days" rows={data?.dailyPlantWait} tint="#14b8a6" />
+            <Trend title="Gate wait · 6 months" points={data?.monthlyGateWait} color="#2563eb" />
+            <Trend title="Plant wait · 6 months" points={data?.monthlyPlantWait} color="#0f766e" />
             <div style={{ gridColumn: 3, gridRow: 3, minHeight: 0 }}>
               <RankList title="Longest supplier wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
             </div>

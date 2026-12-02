@@ -2811,9 +2811,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
 
   const now = Date.now();
   const todayStart = startOfLocalDay();
-  const fiveDaysAgo = new Date(todayStart);
-  fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 4);
-  const threeMonthsAgo = new Date(todayStart.getFullYear(), todayStart.getMonth() - 2, 1);
+  const sixMonthsAgo = new Date(todayStart.getFullYear(), todayStart.getMonth() - 5, 1);
 
   const activeMatch = {
     tripState: { $in: ACTIVE_TRIP_STATES },
@@ -2874,7 +2872,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
       },
     ]),
     Trip.find({
-      checkedInAt: { $gte: threeMonthsAgo, $ne: null },
+      checkedInAt: { $gte: sixMonthsAgo, $ne: null },
       ...historyScope,
     })
       .select("arrivedAt checkedInAt tripHistory.action tripHistory.timestamp")
@@ -3047,14 +3045,15 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
 
   const monthSeries = (map) => {
     const out = [];
-    for (let i = 2; i >= 0; i -= 1) {
+    for (let i = 5; i >= 0; i -= 1) {
       const d = new Date(todayStart.getFullYear(), todayStart.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const hit = map[key];
       const avg = hit ? Math.round(hit.total / hit.count) : 0;
+      const month = d.toLocaleString("en-US", { month: "short" });
       out.push({
         key,
-        label: d.toLocaleString("en-US", { month: "short" }),
+        label: d.getFullYear() === todayStart.getFullYear() ? month : `${month} ${String(d.getFullYear()).slice(2)}`,
         avgMs: avg,
         avgLabel: formatWaitDuration(avg),
         count: hit?.count || 0,
@@ -3063,8 +3062,8 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     return out;
   };
 
-  const dailyGateWait = seriesFromMap(gateDayMap, todayStart, 5);
-  const dailyPlantWait = seriesFromMap(plantDayMap, todayStart, 5);
+  const dailyGateWait = seriesFromMap(gateDayMap, todayStart, 7);
+  const dailyPlantWait = seriesFromMap(plantDayMap, todayStart, 7);
   const monthlyGateWait = monthSeries(gateMonthMap);
   const monthlyPlantWait = monthSeries(plantMonthMap);
 
