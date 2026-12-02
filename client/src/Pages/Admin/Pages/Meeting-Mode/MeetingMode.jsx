@@ -221,6 +221,8 @@ export default function MeetingMode() {
   const { location, setLocation, setDateRange, setFactory } = useDashboard();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [plantId, setPlantId] = useState("all");
+  const [plantOptions, setPlantOptions] = useState([]);
 
   useEffect(() => {
     setDateRange?.(null);
@@ -229,15 +231,19 @@ export default function MeetingMode() {
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get(`/analytics/meeting-mode/${location || "all"}`);
+      const params = plantId && plantId !== "all" ? `?factoryId=${plantId}` : "";
+      const res = await api.get(`/analytics/meeting-mode/${location || "all"}${params}`);
       setData(res.data);
+      if (!params) {
+        setPlantOptions((res.data?.factoryStatus || []).map((f) => ({ value: f.factoryId, label: f.factoryName })));
+      }
     } catch (err) {
       console.error(err);
       message.error("Meeting Mode sync failed");
     } finally {
       setLoading(false);
     }
-  }, [location]);
+  }, [location, plantId]);
 
   useEffect(() => {
     setLoading(true);
@@ -265,34 +271,67 @@ export default function MeetingMode() {
         background: "#eef2f6",
         padding: 8,
         display: "grid",
-        gridTemplateRows: "36px 64px minmax(0,1fr) 86px",
+        gridTemplateRows: "52px 64px minmax(0,1fr) 86px",
         gap: 8,
         overflow: "hidden",
         fontFamily: "Segoe UI, sans-serif",
         color: "#0f172a",
       }}
     >
-      <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "0 12px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <img src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png" alt="" style={{ width: 22, height: 22 }} />
-          <div style={{ fontSize: 14, fontWeight: 800, whiteSpace: "nowrap" }}>VEMS Meeting Mode</div>
-          <div style={{ fontSize: 11, color: "#64748b" }}>Standard wait {STANDARD}</div>
+      <div
+        style={{
+          background: "#0f172a",
+          borderRadius: 10,
+          padding: "0 14px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          color: "#fff",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <img src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png" alt="" style={{ width: 26, height: 26, background: "#fff", borderRadius: 6, padding: 2 }} />
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.1 }}>VEMS Meeting Mode</div>
+            <div style={{ fontSize: 10, color: "#94a3b8" }}>Standard wait {STANDARD}</div>
+          </div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{clock}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#e2e8f0" }}>{clock}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: "#15803d", background: "#dcfce7", borderRadius: 999, padding: "2px 8px" }}>LIVE</span>
+          <span style={{ fontSize: 10, fontWeight: 800, color: "#bbf7d0", background: "#14532d", borderRadius: 999, padding: "3px 8px" }}>LIVE</span>
+          {[{ value: "", label: "All" }, ...LOCATION_OPTIONS].map((opt) => {
+            const active = (location || "") === opt.value;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => { setLocation?.(opt.value || null); setPlantId("all"); }}
+                style={{
+                  border: 0,
+                  cursor: "pointer",
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  background: active ? "#fff" : "#1e293b",
+                  color: active ? "#0f172a" : "#cbd5e1",
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
           <Select
             size="small"
-            allowClear
-            placeholder="All Plants"
-            style={{ width: 120 }}
-            options={LOCATION_OPTIONS}
-            value={location || undefined}
-            onChange={(v) => setLocation?.(v || null)}
+            style={{ width: 160 }}
+            value={plantId}
+            options={[{ value: "all", label: "All plants" }, ...plantOptions]}
+            onChange={(v) => setPlantId(v)}
             getPopupContainer={() => document.body}
           />
         </div>
-      </Card>
+      </div>
 
       {loading && !data ? (
         <div style={{ gridRow: "2 / span 3", display: "grid", placeItems: "center" }}>

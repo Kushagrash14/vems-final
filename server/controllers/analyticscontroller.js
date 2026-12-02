@@ -2219,10 +2219,20 @@ async function computeWaitingMetricsByFactory() {
   return byFactory;
 }
 
+function locationNeedle(locationName) {
+  const raw = String(locationName || "").trim().toLowerCase();
+  if (!raw || raw === "all") return null;
+  if (raw.includes("bhiw")) return "bhiwadi";
+  if (raw.includes("karol")) return "karoli";
+  if (raw.includes("supa")) return "supa";
+  return raw;
+}
+
 async function getFactoryDirectory(locationName) {
   const query = { isDeleted: false, status: "active" };
-  if (locationName) {
-    query.location = { $regex: `^${escapeRegExp(locationName)}$`, $options: "i" };
+  const needle = locationNeedle(locationName);
+  if (needle) {
+    query.location = { $regex: escapeRegExp(needle), $options: "i" };
   }
 
   const docs = await Factory.find(query).select("name location").lean();
@@ -2784,7 +2794,11 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
   const rawLocation = req.params.location || req.query.location || null;
   const location = rawLocation && String(rawLocation).toLowerCase() !== "all" ? rawLocation : null;
 
-  const factories = await getFactoryDirectory(location);
+  let factories = await getFactoryDirectory(location);
+  const factoryId = req.query.factoryId && String(req.query.factoryId) !== "all" ? String(req.query.factoryId) : null;
+  if (factoryId) {
+    factories = factories.filter((f) => String(f._id) === factoryId);
+  }
   const factoryIds = factories.map((f) => String(f._id));
   const factoryNameById = Object.fromEntries(factories.map((f) => [String(f._id), f.name]));
   const factoryIdSet = new Set(factoryIds);
