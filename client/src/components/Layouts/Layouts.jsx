@@ -211,7 +211,7 @@ export default function AdminLayout({ activePage, onNavigate, children }) {
       </Sider>
 
       <Layout style={{ marginLeft: collapsed ? 64 : 230, transition: "margin-left .22s" }}>
-       <Header
+       {activePage !== "meetingMode" && <Header
           style={{
             height: 60,
             background: "#fff",
@@ -254,7 +254,7 @@ export default function AdminLayout({ activePage, onNavigate, children }) {
                   ? [{ title: settingsActiveSection || "Settings" }]
                   : []),
               ]}
-              style={{ fontSize: activePage === "meetingMode" ? 15 : 13.5, fontWeight: activePage === "meetingMode" ? 700 : 400 }}
+              style={{ fontSize: 13.5 }}
             />
           </div>
 
@@ -296,9 +296,9 @@ export default function AdminLayout({ activePage, onNavigate, children }) {
               </div>
             </Dropdown>
           </Space>
-        </Header>
+        </Header>}
 
-        <Content style={{ padding: "0 0 40px", }}>
+        <Content style={{ padding: activePage === "meetingMode" ? 0 : "0 0 40px", overflow: activePage === "meetingMode" ? "hidden" : undefined }}>
           {children}
         </Content>
       </Layout>

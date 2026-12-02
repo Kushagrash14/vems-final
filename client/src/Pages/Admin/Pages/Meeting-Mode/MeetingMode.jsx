@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Spin, Select, message } from "antd";
+import { Spin, Select, message, Dropdown, Avatar, Badge, Button, Typography } from "antd";
+import { BellOutlined, UserOutlined, LogoutOutlined, DownOutlined } from "@ant-design/icons";
 import api from "../../../../../services/API/Api/api";
 import { useDashboard } from "../../../../Global/Dashboard-Context/DashboardProvider";
 
+const { Text } = Typography;
 const REFRESH_MS = 30_000;
 const STANDARD = "04:00";
 const STANDARD_MS = 4 * 60 * 60 * 1000;
@@ -219,6 +221,15 @@ function Stat({ label, value }) {
 export default function MeetingMode() {
   const clock = useClock();
   const { location, setLocation, setDateRange, setFactory } = useDashboard();
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const signOut = async () => {
+    try {
+      await api.post("/auth/logout");
+      window.location.href = "/login";
+    } catch (err) {
+      console.error("Logout failed:", err);
+    }
+  };
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [plantId, setPlantId] = useState("all");
@@ -261,14 +272,11 @@ export default function MeetingMode() {
   return (
     <div
       style={{
-        margin: "-12px -16px -16px",
-        height: "calc(100vh - 58px)",
+        height: "100vh",
         boxSizing: "border-box",
         background: "#eef2f6",
-        padding: 8,
         display: "grid",
-        gridTemplateRows: "52px 64px minmax(0,1fr) 86px",
-        gap: 8,
+        gridTemplateRows: "60px minmax(0,1fr)",
         overflow: "hidden",
         fontFamily: "Segoe UI, sans-serif",
         color: "#0f172a",
@@ -277,9 +285,8 @@ export default function MeetingMode() {
       <div
         style={{
           background: "#fff",
-          border: "1px solid #e6ebf2",
-          borderRadius: 10,
-          padding: "0 14px",
+          borderBottom: "1px solid #e6ebf2",
+          padding: "0 16px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -326,17 +333,63 @@ export default function MeetingMode() {
           })}
           <Select
             size="small"
-            style={{ width: 160 }}
+            style={{ width: 150 }}
             value={plantId}
             options={[{ value: "all", label: "All plants" }, ...plantOptions]}
             onChange={(v) => setPlantId(v)}
             getPopupContainer={() => document.body}
           />
+          <div style={{ width: 1, height: 22, background: "#e2e8f0" }} />
+          <Badge dot offset={[-2, 2]}>
+            <Button
+              shape="circle"
+              icon={<BellOutlined style={{ fontSize: 15 }} />}
+              style={{ border: "1px solid #f0f0f0", color: "#595959" }}
+            />
+          </Badge>
+          <Dropdown
+            menu={{
+              items: [
+                {
+                  key: "info",
+                  disabled: true,
+                  label: (
+                    <div style={{ padding: "4px 0" }}>
+                      <Text strong style={{ display: "block" }}>{user?.name}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{user?.email}</Text>
+                    </div>
+                  ),
+                },
+                { type: "divider" },
+                { key: "signout", label: "Sign Out", icon: <LogoutOutlined />, danger: true, onClick: signOut },
+              ],
+            }}
+            trigger={["click"]}
+            placement="bottomRight"
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+              <Avatar size={30} icon={<UserOutlined />} style={{ backgroundColor: "#077A7D" }} />
+              <div style={{ lineHeight: 1.15 }}>
+                <Text strong style={{ fontSize: 13, display: "block" }}>{user?.name || "System Admin"}</Text>
+                <Text type="secondary" style={{ fontSize: 11 }}>Administrator</Text>
+              </div>
+              <DownOutlined style={{ fontSize: 12, color: "#8c8c8c" }} />
+            </div>
+          </Dropdown>
         </div>
       </div>
 
+      <div
+        style={{
+          minHeight: 0,
+          padding: 8,
+          display: "grid",
+          gridTemplateRows: "64px minmax(0,1fr) 86px",
+          gap: 8,
+        }}
+      >
       {loading && !data ? (
-        <div style={{ gridRow: "2 / span 3", display: "grid", placeItems: "center" }}>
+        <div style={{ gridRow: "1 / span 3", display: "grid", placeItems: "center" }}>
           <Spin size="large" />
         </div>
       ) : (
@@ -414,6 +467,7 @@ export default function MeetingMode() {
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }
