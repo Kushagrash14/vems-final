@@ -2748,12 +2748,13 @@ export const downloadExecutiveDashboardExcel = asyncHandler(async (req, res) => 
 const MEETING_STANDARD_MS = FOUR_HOURS_MS;
 
 function formatWaitDuration(ms) {
-  if (ms == null || Number.isNaN(ms) || ms < 0) return "00:00:00";
-  const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  if (ms == null || Number.isNaN(ms) || ms < 0) return "00:00";
+  const totalMin = Math.floor(ms / 60000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 }
 
 function startOfLocalDay(d = new Date()) {
