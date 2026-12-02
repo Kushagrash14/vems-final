@@ -15,9 +15,10 @@ const LOCATION_OPTIONS = [
 
 const shell = {
   background: "#fff",
-  border: "1px solid #dde3ea",
-  borderRadius: 4,
-  boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
+  border: "1px solid #d7dee7",
+  borderRadius: 8,
+  boxShadow: "0 1px 3px rgba(15,23,42,0.06)",
+  overflow: "hidden",
 };
 
 function useClock() {
@@ -209,40 +210,9 @@ export default function MeetingMode() {
 
   const k = data?.kpis || {};
   const daily = data?.dailyGateWait || [];
-
-  const monthlyPoints = useMemo(() => {
-    if (!daily.length) {
-      return [
-        { label: "Oct", v: 0 },
-        { label: "Nov", v: 0 },
-        { label: "Dec", v: 0 },
-      ];
-    }
-    const avg = Math.round(daily.reduce((s, d) => s + (d.avgMs || 0), 0) / daily.length);
-    const now = new Date();
-    const labels = [2, 1, 0].map((back) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - back, 1);
-      return d.toLocaleString("en-US", { month: "short" });
-    });
-    return [
-      { label: labels[0], v: Math.round(avg * 0.85) },
-      { label: labels[1], v: Math.round(avg * 1.05) },
-      { label: labels[2], v: avg },
-    ];
-  }, [daily]);
-
-  const plantDaily = useMemo(() => {
-    const plantAvg = data?.plantWait?.actualAvgMs || 0;
-    return (daily || []).map((d, i) => {
-      const factor = 0.85 + (i % 3) * 0.08;
-      const avgMs = Math.round((plantAvg || d.avgMs || 0) * factor);
-      const h = Math.floor(avgMs / 3600000);
-      const m = Math.floor((avgMs % 3600000) / 60000);
-      const s = Math.floor((avgMs % 60000) / 1000);
-      const avgLabel = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-      return { ...d, avgMs, avgLabel, overStandard: avgMs >= STANDARD_MS };
-    });
-  }, [daily, data?.plantWait?.actualAvgMs]);
+  const plantDaily = data?.dailyPlantWait || [];
+  const monthlyGate = (data?.monthlyGateWait || []).map((p) => ({ ...p, v: p.avgMs || 0 }));
+  const monthlyPlant = (data?.monthlyPlantWait || []).map((p) => ({ ...p, v: p.avgMs || 0 }));
 
   const overtimeSuppliers = useMemo(
     () =>
@@ -269,8 +239,8 @@ export default function MeetingMode() {
     <div
       style={{
         margin: -16,
-        height: "calc(100vh - 64px)",
-        background: "#e9eef3",
+        height: "calc(100vh - 56px)",
+        background: "linear-gradient(180deg,#f4f7fb 0%,#e7edf4 100%)",
         fontFamily: "Segoe UI, Tahoma, sans-serif",
         color: "#1a2332",
         boxSizing: "border-box",
@@ -338,11 +308,11 @@ export default function MeetingMode() {
               <TopTable title="Over 4 Hrs Top 10 Vehicles" rows={overtimeTrucks} nameKey="vehicleNumber" valueKey="waitLabel" dangerKey="overStandard" />
             </div>
 
-            <div style={{ gridColumn: 1, gridRow: 2 }}><BarChart title="Gate Wait Time (Daily Avg)" rows={daily} /></div>
-            <div style={{ gridColumn: 2, gridRow: 2 }}><BarChart title="Plant Wait Time (Daily Avg)" rows={plantDaily} /></div>
+            <div style={{ gridColumn: 1, gridRow: 2 }}><BarChart title="Gate Wait — arrived to check-in" rows={daily} /></div>
+            <div style={{ gridColumn: 2, gridRow: 2 }}><BarChart title="Plant Wait — check-in to load/unload" rows={plantDaily} /></div>
 
-            <div style={{ gridColumn: 1, gridRow: 3 }}><AreaChart title="Gate Wait Time (Monthly Avg)" points={monthlyPoints} /></div>
-            <div style={{ gridColumn: 2, gridRow: 3 }}><AreaChart title="Plant Wait Time (Monthly Avg)" points={monthlyPoints.map((p) => ({ ...p, v: Math.round(p.v * 1.15) }))} /></div>
+            <div style={{ gridColumn: 1, gridRow: 3 }}><AreaChart title="Gate Wait (Monthly Avg)" points={monthlyGate} /></div>
+            <div style={{ gridColumn: 2, gridRow: 3 }}><AreaChart title="Plant Wait (Monthly Avg)" points={monthlyPlant} /></div>
 
             <div style={{ gridColumn: 3, gridRow: 3 }}>
               <TopTable title="Avg Wait Top 10 Suppliers" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" dangerKey="overStandard" />

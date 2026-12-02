@@ -2798,6 +2798,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
   const todayStart = startOfLocalDay();
   const fiveDaysAgo = new Date(todayStart);
   fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 4);
+  const threeMonthsAgo = new Date(todayStart.getFullYear(), todayStart.getMonth() - 2, 1);
 
   const activeMatch = {
     tripState: { $in: ACTIVE_TRIP_STATES },
@@ -2812,7 +2813,17 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
       : {}),
   };
 
-  const [activeTrips, waitingTrips, todayHistoryAgg, gateWaitHistory] = await Promise.all([
+  const historyScope = location
+    ? {
+        $or: [
+          { currentFactoryId: { $in: factories.map((f) => f._id) } },
+          { destinationFactoryId: { $in: factories.map((f) => f._id) } },
+          { sourceFactoryId: { $in: factories.map((f) => f._id) } },
+        ],
+      }
+    : {};
+
+  const [activeTrips, waitingTrips, todayHistoryAgg, recentTrips] = await Promise.all([
     Trip.find(activeMatch)
       .select(
         "tripState location status loadStatus purpose type materials waitingSince checkedInAt arrivedAt currentFactoryId destinationFactoryId sourceFactoryId vehicleId externalSource"
@@ -2847,39 +2858,12 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
         },
       },
     ]),
-    Trip.aggregate([
-      {
-        $match: {
-          checkedInAt: { $gte: fiveDaysAgo, $ne: null },
-          arrivedAt: { $ne: null },
-          ...(location
-            ? {
-                $or: [
-                  { currentFactoryId: { $in: factories.map((f) => f._id) } },
-                  { destinationFactoryId: { $in: factories.map((f) => f._id) } },
-                ],
-              }
-            : {}),
-        },
-      },
-      {
-        $project: {
-          checkedInAt: 1,
-          waitMs: { $subtract: ["$checkedInAt", "$arrivedAt"] },
-        },
-      },
-      { $match: { waitMs: { $gte: 0, $lte: 7 * 24 * 60 * 60 * 1000 } } },
-      {
-        $group: {
-          _id: {
-            $dateToString: { format: "%Y-%m-%d", date: "$checkedInAt" },
-          },
-          avgMs: { $avg: "$waitMs" },
-          count: { $sum: 1 },
-        },
-      },
-      { $sort: { _id: 1 } },
-    ]),
+    Trip.find({
+      checkedInAt: { $gte: threeMonthsAgo, $ne: null },
+      ...historyScope,
+    })
+      .select("arrivedAt checkedInAt tripHistory.action tripHistory.timestamp")
+      .lean(),
   ]);
 
   let insideNow = 0;
@@ -2954,8 +2938,98 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
   const avgMs = (rows) =>
     rows.length ? Math.round(rows.reduce((s, r) => s + r.waitMs, 0) / rows.length) : 0;
 
-  const gateAvg = avgMs(gateWaiters);
-  const plantAvg = avgMs(plantWaiters);
+  const bucketPush = (map, key, ms) => {
+    if (!map[key]) map[key] = { total: 0, count: 0 };
+    map[key].total += ms;
+    map[key].count += 1;
+  };
+
+  const gateDayMap = {};
+  const plantDayMap = {};
+  const gateMonthMap = {};
+  const plantMonthMap = {};
+  const MAX_WAIT = 7 * 24 * 60 * 60 * 1000;
+
+  for (const trip of recentTrips || []) {
+    if (trip.arrivedAt && trip.checkedInAt) {
+      const wait = new Date(trip.checkedInAt) - new Date(trip.arrivedAt);
+      if (wait >= 0 && wait <= MAX_WAIT) {
+        bucketPush(gateDayMap, dayKey(trip.checkedInAt), wait);
+        const m = new Date(trip.checkedInAt);
+        bucketPush(gateMonthMap, `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`, wait);
+      }
+    }
+
+    const events = (trip.tripHistory || [])
+      .filter((e) => e?.timestamp && ["checkin", "load", "unload"].includes(e.action))
+      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const checkin = events.find((e) => e.action === "checkin");
+    const done = events.find(
+      (e) => (e.action === "load" || e.action === "unload") && checkin && new Date(e.timestamp) >= new Date(checkin.timestamp)
+    );
+    if (checkin && done) {
+      const wait = new Date(done.timestamp) - new Date(checkin.timestamp);
+      if (wait >= 0 && wait <= MAX_WAIT) {
+        bucketPush(plantDayMap, dayKey(done.timestamp), wait);
+        const m = new Date(done.timestamp);
+        bucketPush(plantMonthMap, `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`, wait);
+      }
+    }
+  }
+
+  const seriesFromMap = (map, startDate, days) => {
+    const out = [];
+    for (let i = days - 1; i >= 0; i -= 1) {
+      const d = new Date(startDate);
+      d.setDate(d.getDate() - i);
+      const key = dayKey(d);
+      const hit = map[key];
+      const avg = hit ? Math.round(hit.total / hit.count) : 0;
+      out.push({
+        day: key,
+        label: dayLabel(d),
+        avgMs: avg,
+        avgLabel: formatWaitDuration(avg),
+        count: hit?.count || 0,
+        overStandard: avg >= MEETING_STANDARD_MS,
+      });
+    }
+    return out;
+  };
+
+  const monthSeries = (map) => {
+    const out = [];
+    for (let i = 2; i >= 0; i -= 1) {
+      const d = new Date(todayStart.getFullYear(), todayStart.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const hit = map[key];
+      const avg = hit ? Math.round(hit.total / hit.count) : 0;
+      out.push({
+        key,
+        label: d.toLocaleString("en-US", { month: "short" }),
+        avgMs: avg,
+        avgLabel: formatWaitDuration(avg),
+        count: hit?.count || 0,
+      });
+    }
+    return out;
+  };
+
+  const dailyGateWait = seriesFromMap(gateDayMap, todayStart, 5);
+  const dailyPlantWait = seriesFromMap(plantDayMap, todayStart, 5);
+  const monthlyGateWait = monthSeries(gateMonthMap);
+  const monthlyPlantWait = monthSeries(plantMonthMap);
+
+  const completedAvg = (series) => {
+    const withData = series.filter((s) => s.count > 0);
+    if (!withData.length) return 0;
+    const today = withData.find((s) => s.day === dayKey(todayStart));
+    if (today) return today.avgMs;
+    return Math.round(withData.reduce((s, r) => s + r.avgMs, 0) / withData.length);
+  };
+
+  const gateAvg = completedAvg(dailyGateWait);
+  const plantAvg = completedAvg(dailyPlantWait);
 
   const todayCounts = { checkins: 0, checkouts: 0, begins: 0, arrived: 0 };
   for (const row of todayHistoryAgg) {
@@ -2963,25 +3037,6 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     if (row._id === "checkout") todayCounts.checkouts = row.count;
     if (row._id === "begin") todayCounts.begins = row.count;
     if (row._id === "arrived") todayCounts.arrived = row.count;
-  }
-
-  const dailyMap = Object.fromEntries(
-    (gateWaitHistory || []).map((r) => [r._id, { avgMs: Math.round(r.avgMs || 0), count: r.count }])
-  );
-  const dailyGateWait = [];
-  for (let i = 4; i >= 0; i -= 1) {
-    const d = new Date(todayStart);
-    d.setDate(d.getDate() - i);
-    const key = dayKey(d);
-    const hit = dailyMap[key] || { avgMs: 0, count: 0 };
-    dailyGateWait.push({
-      day: key,
-      label: dayLabel(d),
-      avgMs: hit.avgMs,
-      avgLabel: formatWaitDuration(hit.avgMs),
-      count: hit.count,
-      overStandard: hit.avgMs >= MEETING_STANDARD_MS,
-    });
   }
 
   const topWaitTrucks = [...allWaitRows]
@@ -3056,6 +3111,9 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
       overTimeCount: plantWaiters.filter((r) => r.overStandard).length,
     },
     dailyGateWait,
+    dailyPlantWait,
+    monthlyGateWait,
+    monthlyPlantWait,
     topWaitTrucks,
     topWaitSuppliers,
     today: todayCounts,
