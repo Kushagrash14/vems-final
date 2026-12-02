@@ -280,26 +280,32 @@ export default function MeetingMode() {
     >
       <div
         style={{
-          background: "#0f172a",
+          background: "#fff",
+          border: "1px solid #e6ebf2",
           borderRadius: 10,
           padding: "0 14px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 12,
-          color: "#fff",
+          color: "#0f172a",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <img src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png" alt="" style={{ width: 26, height: 26, background: "#fff", borderRadius: 6, padding: 2 }} />
+          <img
+            src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png"
+            alt="PG"
+            style={{ height: 36, width: "auto", objectFit: "contain", display: "block" }}
+          />
+          <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
           <div>
-            <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.1 }}>VEMS Meeting Mode</div>
-            <div style={{ fontSize: 10, color: "#94a3b8" }}>Standard wait {STANDARD}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.02em" }}>VEMS</div>
+            <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>Meeting Mode · Standard {STANDARD}</div>
           </div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#e2e8f0" }}>{clock}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#334155" }}>{clock}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, color: "#bbf7d0", background: "#14532d", borderRadius: 999, padding: "3px 8px" }}>LIVE</span>
+          <span style={{ fontSize: 10, fontWeight: 800, color: "#15803d", background: "#dcfce7", borderRadius: 999, padding: "3px 8px" }}>LIVE</span>
           {[{ value: "", label: "All" }, ...LOCATION_OPTIONS].map((opt) => {
             const active = (location || "") === opt.value;
             return (
@@ -314,8 +320,8 @@ export default function MeetingMode() {
                   padding: "4px 10px",
                   fontSize: 12,
                   fontWeight: 700,
-                  background: active ? "#fff" : "#1e293b",
-                  color: active ? "#0f172a" : "#cbd5e1",
+                  background: active ? "#0f172a" : "#f1f5f9",
+                  color: active ? "#fff" : "#334155",
                 }}
               >
                 {opt.label}
