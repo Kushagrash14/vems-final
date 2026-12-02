@@ -74,7 +74,7 @@ function Card({ children, style, accent }) {
 
 function Kpi({ title, value, sub, icon, color, bg }) {
   return (
-    <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "8px 12px" }}>
+    <Card style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: "8px 10px", minWidth: 0 }}>
       <div style={{ width: 36, height: 36, borderRadius: 10, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
         <Icon d={icon} color={color} />
       </div>
@@ -186,7 +186,7 @@ function Trend({ title, points, color }) {
   return (
     <Card style={{ padding: "10px 12px 8px", height: "100%" }}>
       <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.01em" }}>{title}</div>
-      <div style={{ flex: 1, minHeight: 168, marginTop: 8, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
+      <div style={{ flex: 1, minHeight: 0, marginTop: 8, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "6px 0 2px", color: "#94a3b8", fontSize: 10, fontWeight: 600, lineHeight: 1 }}>
           {ticks.map((tick) => <span key={tick}>{fmtAxis(tick)}</span>)}
         </div>
@@ -341,6 +341,8 @@ export default function MeetingMode() {
     <div
       style={{
         height: "100vh",
+        width: "100%",
+        minWidth: 0,
         boxSizing: "border-box",
         background: "#eef2f6",
         display: "grid",
@@ -359,6 +361,8 @@ export default function MeetingMode() {
           alignItems: "center",
           justifyContent: "space-between",
           gap: 12,
+          minWidth: 0,
+          overflow: "hidden",
           color: "#0f172a",
         }}
       >
@@ -370,7 +374,7 @@ export default function MeetingMode() {
           />
           <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#0f172a", whiteSpace: "nowrap" }}>
+            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               <span style={{ fontWeight: 700, letterSpacing: "0.12em" }}>V.E.M.S</span>
               <span style={{ fontWeight: 500, color: "#64748b" }}> — </span>
               <span style={{ fontWeight: 500 }}>Vehicle Entry Management System</span>
@@ -447,9 +451,11 @@ export default function MeetingMode() {
       <div
         style={{
           minHeight: 0,
+          minWidth: 0,
+          width: "100%",
           padding: 8,
           display: "grid",
-          gridTemplateRows: "minmax(0,1fr) 86px",
+          gridTemplateRows: "minmax(0,1fr) 92px",
           gap: 8,
         }}
       >
@@ -462,13 +468,15 @@ export default function MeetingMode() {
           <div
             style={{
               minHeight: 0,
+              minWidth: 0,
+              width: "100%",
               display: "grid",
-              gridTemplateColumns: "1.15fr 1.15fr 0.95fr 0.95fr",
-              gridTemplateRows: "64px auto minmax(0,0.85fr) minmax(156px,1.15fr)",
+              gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,0.95fr) minmax(0,0.95fr)",
+              gridTemplateRows: "64px auto minmax(0,0.8fr) minmax(0,1.1fr)",
               gap: 8,
             }}
           >
-            <div style={{ gridColumn: "1 / span 2", gridRow: 1, display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
+            <div style={{ gridColumn: "1 / span 2", gridRow: 1, display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8, minWidth: 0, overflow: "hidden" }}>
               <Kpi title="Active trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
               <Kpi title="Inside now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
               <Kpi title="At gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
@@ -503,7 +511,7 @@ export default function MeetingMode() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1.15fr 1fr 1fr 1fr 1fr", gap: 8, minHeight: 0 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
             <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-around", padding: "0 8px" }}>
               <Stat label="Today begin" value={data?.today?.begins} />
               <Stat label="Check in" value={data?.today?.checkins} />
