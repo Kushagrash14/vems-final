@@ -2908,8 +2908,18 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     if (t.vehicleId?.transporterName) supplierSet.add(String(t.vehicleId.transporterName).trim());
   }
 
+  const lastMonthStart = new Date(todayStart.getFullYear(), todayStart.getMonth() - 1, 1);
+  const lastMonthEnd = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1);
+  const lastMonthTrips = await Trip.find({
+    startedAt: { $gte: lastMonthStart, $lt: lastMonthEnd },
+    tripState: { $ne: "CANCELLED" },
+    ...historyScope,
+  })
+    .select("vehicleId materials.customer externalDestination")
+    .lean();
+
   const customerVehicles = {};
-  for (const trip of activeTrips) {
+  for (const trip of lastMonthTrips) {
     const names = new Set();
     for (const material of trip.materials || []) {
       const customer = String(material?.customer || "").trim();
@@ -2917,17 +2927,19 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     }
     const externalCustomer = String(trip.externalDestination || "").trim();
     if (externalCustomer) names.add(externalCustomer);
-    const vehicleKey = String(trip.vehicleId?._id || trip.vehicleId || trip._id);
+    if (!names.size) continue;
+    const vehicleKey = String(trip.vehicleId || trip._id);
     for (const name of names) {
       if (!customerVehicles[name]) customerVehicles[name] = new Set();
       customerVehicles[name].add(vehicleKey);
     }
   }
+  const monthName = lastMonthStart.toLocaleString("en-US", { month: "short", year: "numeric" });
   const topCustomers = Object.entries(customerVehicles)
     .map(([customer, vehicles]) => ({ customer, vehicleCount: vehicles.size }))
     .sort((a, b) => b.vehicleCount - a.vehicleCount)
     .slice(0, 10)
-    .map((row, index) => ({ rank: index + 1, ...row }));
+    .map((row, index) => ({ rank: index + 1, ...row, month: monthName }));
 
   const gateWaiters = [];
   const plantWaiters = [];

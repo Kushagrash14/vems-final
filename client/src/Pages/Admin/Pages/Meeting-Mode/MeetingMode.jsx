@@ -361,7 +361,7 @@ export default function MeetingMode() {
             <Metric title="Gate wait — arrived to check-in" data={data?.gateWait} accent="#2563eb" />
             <Metric title="Plant wait — check-in to load" data={data?.plantWait} accent="#0f766e" />
             <div style={{ gridColumn: 3, gridRow: "1 / span 2", minHeight: 0 }}>
-              <RankList title="Customers · vehicles now" rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
+              <RankList title={`Last month · top customers${data?.topCustomers?.[0]?.month ? ` (${data.topCustomers[0].month})` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
             </div>
             <div style={{ gridColumn: 4, gridRow: "1 / span 2", minHeight: 0 }}>
               <RankList title="Vehicles over 4h" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
