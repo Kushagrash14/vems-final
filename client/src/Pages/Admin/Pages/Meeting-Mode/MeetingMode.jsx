@@ -451,7 +451,7 @@ export default function MeetingMode() {
           width: "100%",
           padding: 8,
           display: "grid",
-          gridTemplateRows: "minmax(0,1fr) 188px",
+          gridTemplateRows: "minmax(0,1fr) auto",
           gap: 8,
         }}
       >
@@ -501,7 +501,7 @@ export default function MeetingMode() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
-            <Card style={{ height: "100%", padding: "10px 12px", background: "linear-gradient(180deg,#f8fffb 0%,#fff 40%)" }}>
+            <Card style={{ padding: "8px 10px", background: "linear-gradient(180deg,#f8fffb 0%,#fff 55%)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <div style={{ width: 28, height: 28, borderRadius: 8, background: "#15803d", display: "grid", placeItems: "center" }}><Icon d={ICONS.truck} color="#fff" /></div>
                 <div>
@@ -509,7 +509,7 @@ export default function MeetingMode() {
                   <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.activeVehicles || 0} active · {k.waitingTotal || 0} waiting</div>
                 </div>
               </div>
-              <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gridTemplateRows: "1fr 1fr", gap: 6 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
                 {[
                   ["Begin", data?.today?.begins, "#15803d", "#f0fdf4"],
                   ["Check In", data?.today?.checkins, "#1d4ed8", "#eff6ff"],
@@ -527,7 +527,7 @@ export default function MeetingMode() {
                 ))}
               </div>
             </Card>
-            <Card style={{ height: "100%", padding: "10px 12px", background: "linear-gradient(180deg,#fff8f8 0%,#fff 40%)" }}>
+            <Card style={{ padding: "8px 10px", background: "linear-gradient(180deg,#fff8f8 0%,#fff 55%)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <div style={{ width: 28, height: 28, borderRadius: 8, background: "#b91c1c", display: "grid", placeItems: "center" }}><Icon d={ICONS.alert} color="#fff" /></div>
                 <div>
@@ -535,7 +535,7 @@ export default function MeetingMode() {
                   <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.overTimeTotal || 0} vehicles over standard</div>
                 </div>
               </div>
-              <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 6 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                 {overPlants.length ? overPlants.map((f) => (
                   <div key={f.factoryId} style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 8px", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                     <div style={{ minWidth: 0 }}>
@@ -551,7 +551,7 @@ export default function MeetingMode() {
               </div>
             </Card>
             {worst.map((f) => (
-              <Card key={f.factoryId} style={{ height: "100%", padding: "10px 12px", background: f.worstVehicle ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "#fff", borderColor: f.worstVehicle ? "#fecaca" : "#e6ebf2" }}>
+              <Card key={f.factoryId} style={{ padding: "8px 10px", background: f.worstVehicle ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "#fff", borderColor: f.worstVehicle ? "#fecaca" : "#e6ebf2" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                     <div style={{ width: 26, height: 26, borderRadius: 8, background: f.worstVehicle ? "#b91c1c" : "#15803d", display: "grid", placeItems: "center", flexShrink: 0 }}>
@@ -566,7 +566,7 @@ export default function MeetingMode() {
                     {f.worstVehicle ? "WORST" : "CLEAR"}
                   </div>
                 </div>
-                <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+                <div style={{ marginTop: 8 }}>
                   {f.worstVehicle ? (
                     <>
                       <div style={{ fontSize: 16, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstVehicle}</div>
