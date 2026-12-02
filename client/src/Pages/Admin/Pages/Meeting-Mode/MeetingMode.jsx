@@ -125,10 +125,8 @@ function Bars({ title, rows, tint }) {
 }
 
 function fmtAxis(ms) {
-  const totalMin = Math.max(0, Math.round((ms || 0) / 60000));
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  const hours = Math.round((ms || 0) / 3600000);
+  return hours ? `${hours}h` : "0";
 }
 
 function niceCeilMs(ms) {
@@ -147,10 +145,10 @@ function smoothPath(pts) {
     const p1 = pts[i];
     const p2 = pts[i + 1];
     const p3 = pts[i + 2] || p2;
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
+    const c1x = p1.x + (p2.x - p0.x) / 8;
+    const c1y = p1.y + (p2.y - p0.y) / 8;
+    const c2x = p2.x - (p3.x - p1.x) / 8;
+    const c2y = p2.y - (p3.y - p1.y) / 8;
     d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
   }
   return d;
@@ -168,11 +166,11 @@ function Trend({ title, points, color }) {
   const gid = `fill-${title.replace(/[^a-z0-9]/gi, "")}`;
   const yMax = niceCeilMs(Math.max(...list.map((p) => p.avgMs || 0), 3600000));
   const W = 360;
-  const H = 168;
-  const L = 40;
-  const R = 12;
-  const T = 16;
-  const B = 26;
+  const H = 188;
+  const L = 32;
+  const R = 14;
+  const T = 22;
+  const B = 24;
   const plotW = W - L - R;
   const plotH = H - T - B;
   const span = Math.max(list.length - 1, 1);
@@ -182,40 +180,42 @@ function Trend({ title, points, color }) {
     y: T + plotH - ((p.avgMs || 0) / yMax) * plotH,
   }));
   const line = smoothPath(pts);
-  const area = pts.length
-    ? `${line} L ${pts[pts.length - 1].x} ${T + plotH} L ${pts[0].x} ${T + plotH} Z`
-    : "";
+  const base = T + plotH;
+  const area = pts.length ? `${line} L ${pts[pts.length - 1].x} ${base} L ${pts[0].x} ${base} Z` : "";
   const ticks = [yMax, yMax / 2, 0];
 
   return (
-    <Card style={{ padding: "8px 10px 6px", height: "100%" }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>{title}</div>
-      <div style={{ fontSize: 9, color: "#94a3b8", fontWeight: 600, marginBottom: 2 }}>Average wait</div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style={{ flex: 1, minHeight: 0 }}>
+    <Card style={{ padding: "10px 12px 8px", height: "100%" }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.01em" }}>{title}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ flex: 1, minHeight: 0, marginTop: 4 }}>
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+            <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.03" />
           </linearGradient>
         </defs>
         {ticks.map((tick) => {
           const y = T + plotH - (tick / yMax) * plotH;
           return (
             <g key={tick}>
-              <line x1={L} y1={y} x2={W - R} y2={y} stroke="#e8eef5" strokeWidth="1" />
-              <text x={L - 6} y={y + 3} textAnchor="end" fontSize="8" fill="#94a3b8" fontWeight="600">{fmtAxis(tick)}</text>
+              <line x1={L} y1={y} x2={W - R} y2={y} stroke="#eef2f6" strokeWidth="1" />
+              <text x={L - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8" fontFamily="Segoe UI, sans-serif">{fmtAxis(tick)}</text>
             </g>
           );
         })}
         {area ? <path d={area} fill={`url(#${gid})`} /> : null}
-        {line ? <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" /> : null}
-        {pts.map((p) => (
-          <g key={p.key || p.label}>
-            <text x={p.x} y={Math.max(10, p.y - 7)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>{p.avgLabel || "00:00"}</text>
-            <circle cx={p.x} cy={p.y} r="3.2" fill="#fff" stroke={color} strokeWidth="2" />
-            <text x={p.x} y={H - 8} textAnchor="middle" fontSize="8" fontWeight="600" fill="#64748b">{monthTick(p)}</text>
-          </g>
-        ))}
+        {line ? <path d={line} fill="none" stroke={color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {pts.map((p) => {
+          const label = p.avgLabel || "00:00";
+          const labelY = Math.max(12, p.y - 14);
+          return (
+            <g key={p.key || p.label}>
+              <circle cx={p.x} cy={p.y} r="3.5" fill="#fff" stroke={color} strokeWidth="2" />
+              <text x={p.x} y={labelY} textAnchor="middle" fontSize="10" fontWeight="700" fill={color} fontFamily="Segoe UI, sans-serif" stroke="#fff" strokeWidth="3" paintOrder="stroke">{label}</text>
+              <text x={p.x} y={H - 6} textAnchor="middle" fontSize="9" fill="#64748b" fontFamily="Segoe UI, sans-serif">{monthTick(p)}</text>
+            </g>
+          );
+        })}
       </svg>
     </Card>
   );
@@ -469,7 +469,7 @@ export default function MeetingMode() {
               minHeight: 0,
               display: "grid",
               gridTemplateColumns: "1.15fr 1.15fr 0.95fr 0.95fr",
-              gridTemplateRows: "auto minmax(0,1fr) minmax(0,1fr)",
+              gridTemplateRows: "auto minmax(0,0.85fr) minmax(148px,1.2fr)",
               gap: 8,
             }}
           >
