@@ -451,7 +451,7 @@ export default function MeetingMode() {
           width: "100%",
           padding: 8,
           display: "grid",
-          gridTemplateRows: "minmax(0,1fr) 132px",
+          gridTemplateRows: "minmax(0,1fr) 148px",
           gap: 8,
         }}
       >
@@ -500,63 +500,75 @@ export default function MeetingMode() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.25fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
-            <Card accent="#0f766e" style={{ padding: "8px 12px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
+            <Card style={{ padding: "10px 12px", background: "linear-gradient(180deg,#f8fffb 0%,#fff 42%)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <div style={{ width: 26, height: 26, borderRadius: 8, background: "#dcfce7", display: "grid", placeItems: "center" }}><Icon d={ICONS.truck} color="#15803d" /></div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a" }}>Today</div>
+                <div style={{ width: 28, height: 28, borderRadius: 8, background: "#15803d", display: "grid", placeItems: "center" }}><Icon d={ICONS.truck} color="#fff" /></div>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Today</div>
+                  <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>Live movement</div>
+                </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
                 {[
-                  ["Begin", data?.today?.begins, "#15803d"],
-                  ["Check In", data?.today?.checkins, "#1d4ed8"],
-                  ["Check Out", data?.today?.checkouts, "#c2410c"],
-                  ["Inside", k.insideNow, "#0f172a"],
-                ].map(([label, value, color]) => (
-                  <div key={label} style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color }}>{label}</div>
-                    <div style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1.05 }}>{value ?? 0}</div>
+                  ["Begin", data?.today?.begins, "#15803d", "#f0fdf4"],
+                  ["Check In", data?.today?.checkins, "#1d4ed8", "#eff6ff"],
+                  ["Check Out", data?.today?.checkouts, "#c2410c", "#fff7ed"],
+                  ["Inside", k.insideNow, "#0f172a", "#f8fafc"],
+                ].map(([label, value, color, bg]) => (
+                  <div key={label} style={{ background: bg, borderRadius: 8, padding: "6px 8px", minWidth: 0 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color, letterSpacing: "0.02em" }}>{label}</div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
                   </div>
                 ))}
               </div>
             </Card>
-            <Card accent="#b91c1c" style={{ padding: "8px 12px" }}>
+            <Card style={{ padding: "10px 12px", background: "linear-gradient(180deg,#fff8f8 0%,#fff 42%)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <div style={{ width: 26, height: 26, borderRadius: 8, background: "#fee2e2", display: "grid", placeItems: "center" }}><Icon d={ICONS.alert} color="#b91c1c" /></div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a" }}>Plants Over 4 Hours</div>
+                <div style={{ width: 28, height: 28, borderRadius: 8, background: "#b91c1c", display: "grid", placeItems: "center" }}><Icon d={ICONS.alert} color="#fff" /></div>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Plants Over 4 Hours</div>
+                  <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>Over / waiting</div>
+                </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
                 {overPlants.length ? overPlants.map((f) => (
-                  <div key={f.factoryId} style={{ minWidth: 0 }}>
+                  <div key={f.factoryId} style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 7px", minWidth: 0 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.factoryName}</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.1 }}>
+                    <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.15 }}>
                       <span style={{ color: "#b91c1c" }}>{f.overTimeCount}</span>
-                      <span style={{ color: "#94a3b8" }}>/{f.waitingCount}</span>
+                      <span style={{ color: "#cbd5e1" }}>/</span>
+                      <span style={{ color: "#64748b" }}>{f.waitingCount}</span>
                     </div>
-                    <div style={{ fontSize: 9, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.04em" }}>OVER / WAIT</div>
                   </div>
-                )) : <div style={{ fontSize: 12, color: "#15803d", fontWeight: 700 }}>No plant over 4 hours</div>}
+                )) : <div style={{ fontSize: 12, color: "#15803d", fontWeight: 700 }}>All plants inside standard</div>}
               </div>
             </Card>
             {worst.map((f) => (
-              <Card key={f.factoryId} accent={f.worstVehicle ? "#ef4444" : "#22c55e"} style={{ padding: "8px 10px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                  <div style={{ width: 24, height: 24, borderRadius: 7, background: f.worstVehicle ? "#fee2e2" : "#dcfce7", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                    <Icon d={ICONS.truck} color={f.worstVehicle ? "#b91c1c" : "#15803d"} />
+              <Card key={f.factoryId} style={{ padding: "10px 12px", background: f.worstVehicle ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "#fff", borderColor: f.worstVehicle ? "#fecaca" : "#e6ebf2" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                    <div style={{ width: 26, height: 26, borderRadius: 8, background: f.worstVehicle ? "#b91c1c" : "#15803d", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                      <Icon d={ICONS.truck} color="#fff" />
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.factoryName}</div>
                   </div>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.factoryName} · Worst</div>
+                  <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.04em", color: f.worstVehicle ? "#b91c1c" : "#15803d", background: f.worstVehicle ? "#fee2e2" : "#dcfce7", borderRadius: 999, padding: "2px 7px", flexShrink: 0 }}>
+                    {f.worstVehicle ? "WORST" : "CLEAR"}
+                  </div>
                 </div>
                 {f.worstVehicle ? (
                   <>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstVehicle}</div>
-                    <div style={{ fontSize: 11, color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: "#b91c1c", lineHeight: 1.1, marginTop: 2 }}>{f.worstWaitLabel}</div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstVehicle}</div>
+                    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, marginTop: 4 }}>
+                      <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: "#b91c1c", lineHeight: 1, flexShrink: 0 }}>{f.worstWaitLabel}</div>
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#15803d" }}>No vehicle</div>
-                    <div style={{ fontSize: 11, color: "#64748b" }}>No delay</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: "#94a3b8", lineHeight: 1.1, marginTop: 2 }}>00:00</div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: "#15803d" }}>No vehicle</div>
+                    <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, marginTop: 4 }}>No delay right now</div>
                   </>
                 )}
               </Card>
