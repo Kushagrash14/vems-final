@@ -88,14 +88,14 @@ function Kpi({ title, value, sub, icon, color, bg }) {
 }
 
 function Metric({ title, data, accent }) {
-  const standardMs = data?.standardWaitMs || 0;
-  const actualMs = data?.actualAvgMs || 0;
-  const overMin = Math.round((actualMs - standardMs) / 60000);
-  const over = overMin > 0;
+  const toMin = (ms) => Math.floor((ms || 0) / 60000);
+  const diffMin = toMin(data?.actualAvgMs) - toMin(data?.standardWaitMs);
+  const over = diffMin > 0;
+  const gap = diffMin === 0 ? "0 min" : formatGap(Math.abs(diffMin) * 60000);
   const cells = [
     ["Standard", data?.standardWaitLabel || "—", "#1d4ed8", "#eff6ff"],
     ["Actual avg", data?.actualAvgLabel || "00:00", over ? "#c2410c" : "#0f172a", over ? "#fff7ed" : "#f8fafc"],
-    [over ? "Over" : "Under", over || overMin < 0 ? formatGap(actualMs - standardMs) : "0 min", over ? "#b91c1c" : "#15803d", over ? "#fef2f2" : "#f0fdf4"],
+    [over ? "Over" : "Under", gap, over ? "#b91c1c" : "#15803d", over ? "#fef2f2" : "#f0fdf4"],
   ];
   return (
     <Card accent={accent} style={{ padding: "8px 10px" }}>
