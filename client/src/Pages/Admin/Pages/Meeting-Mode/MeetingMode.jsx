@@ -9,12 +9,13 @@ const REFRESH_MS = 30_000;
 
 const headingStyle = { fontSize: 15, fontWeight: 700, color: "#0f172a", letterSpacing: "-0.02em", lineHeight: 1.15 };
 
-function formatGap(ms) {
-  const mins = Math.round(Math.abs(ms) / 60000);
-  if (mins < 60) return `${mins} min`;
-  const hours = Math.floor(mins / 60);
-  const rest = mins % 60;
-  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+function formatClock(ms) {
+  const totalMin = Math.max(0, Math.floor(Math.abs(ms || 0) / 60000));
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  const mins = totalMin % 60;
+  const clock = `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+  return days > 0 ? `${days}d ${clock}` : clock;
 }
 
 const LOCATION_OPTIONS = [
@@ -91,17 +92,20 @@ function Metric({ title, hint, data, accent }) {
   const toMin = (ms) => Math.floor((ms || 0) / 60000);
   const diffMin = toMin(data?.actualAvgMs) - toMin(data?.standardWaitMs);
   const over = diffMin > 0;
-  const gap = diffMin === 0 ? "0 min" : formatGap(Math.abs(diffMin) * 60000);
+  const gap = formatClock(Math.abs(diffMin) * 60000);
+  const standard = data?.standardWaitMs != null ? formatClock(data.standardWaitMs) : "—";
   const cells = [
-    ["Standard", data?.standardWaitLabel || "—", "#1d4ed8", "#eff6ff"],
+    ["Standard Time", standard, "#1d4ed8", "#eff6ff"],
     ["Actual Avg", data?.actualAvgLabel || "00:00", over ? "#c2410c" : "#0f172a", over ? "#fff7ed" : "#f8fafc"],
     [over ? "Over" : "Under", gap, over ? "#b91c1c" : "#15803d", over ? "#fef2f2" : "#f0fdf4"],
   ];
   return (
-    <Card accent={accent} style={{ padding: "8px 10px" }}>
-      <div style={{ ...headingStyle, marginBottom: hint ? 1 : 6 }}>{title}</div>
-      {hint ? <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, marginBottom: 6 }}>{hint}</div> : null}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+    <Card accent={accent} style={{ padding: "8px 10px 10px" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
+        <div style={headingStyle}>{title}</div>
+        {hint ? <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600 }}>{hint}</div> : null}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1.15fr 1fr 1fr", gap: 6 }}>
         {cells.map(([label, val, color, bg]) => (
           <div key={label} style={{ background: bg, borderRadius: 8, padding: "6px 8px" }}>
             <div style={{ fontSize: 10, color: "#64748b", fontWeight: 700 }}>{label}</div>
