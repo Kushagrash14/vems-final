@@ -226,22 +226,25 @@ export default function AdminLayout({ activePage, onNavigate, children }) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div
-              style={{
-                padding: "4px 20px",
-                borderRadius: 30,
-                background: "#077A7D",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text strong style={{ fontSize: 12, color: "#fff", letterSpacing: 0.5 }}>
-                VEMS
-              </Text>
-            </div>
-
-            <Divider type="vertical" style={{ height: 22, margin: 0 }} />
+            {activePage !== "meetingMode" && (
+              <>
+                <div
+                  style={{
+                    padding: "4px 20px",
+                    borderRadius: 30,
+                    background: "#077A7D",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text strong style={{ fontSize: 12, color: "#fff", letterSpacing: 0.5 }}>
+                    VEMS
+                  </Text>
+                </div>
+                <Divider type="vertical" style={{ height: 22, margin: 0 }} />
+              </>
+            )}
 
             <Breadcrumb
               items={[
@@ -251,7 +254,7 @@ export default function AdminLayout({ activePage, onNavigate, children }) {
                   ? [{ title: settingsActiveSection || "Settings" }]
                   : []),
               ]}
-              style={{ fontSize: 13.5 }}
+              style={{ fontSize: activePage === "meetingMode" ? 15 : 13.5, fontWeight: activePage === "meetingMode" ? 700 : 400 }}
             />
           </div>
 
