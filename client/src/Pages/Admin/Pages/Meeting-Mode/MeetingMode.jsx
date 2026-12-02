@@ -124,37 +124,99 @@ function Bars({ title, rows, tint }) {
   );
 }
 
+function fmtAxis(ms) {
+  const totalMin = Math.max(0, Math.round((ms || 0) / 60000));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function niceCeilMs(ms) {
+  const hours = Math.max(1, (ms || 0) / 3600000);
+  const steps = [1, 2, 3, 4, 6, 8, 12, 16, 24, 36, 48];
+  const step = steps.find((s) => s >= hours) || Math.ceil(hours);
+  return step * 3600000;
+}
+
+function smoothPath(pts) {
+  if (!pts.length) return "";
+  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
+
+function monthTick(p) {
+  if (!p?.key || !/^\d{4}-\d{2}$/.test(p.key)) return p?.label || "";
+  const [year, month] = p.key.split("-");
+  const name = new Date(Number(year), Number(month) - 1, 1).toLocaleString("en-US", { month: "short" });
+  return `${name} '${year.slice(2)}`;
+}
+
 function Trend({ title, points, color }) {
   const list = points || [];
-  const max = Math.max(...list.map((p) => p.avgMs || 0), 1);
-  const w = 240;
-  const h = 70;
-  const step = list.length > 1 ? w / (list.length - 1) : w;
-  const pts = list.map((p, i) => {
-    const x = i * step;
-    const y = h - 8 - ((p.avgMs || 0) / max) * (h - 16);
-    return [x, y];
-  });
-  const line = pts.map((p) => p.join(",")).join(" ");
-  const area = pts.length ? `0,${h} ${line} ${w},${h}` : "";
+  const gid = `fill-${title.replace(/[^a-z0-9]/gi, "")}`;
+  const yMax = niceCeilMs(Math.max(...list.map((p) => p.avgMs || 0), 3600000));
+  const W = 360;
+  const H = 168;
+  const L = 40;
+  const R = 12;
+  const T = 16;
+  const B = 26;
+  const plotW = W - L - R;
+  const plotH = H - T - B;
+  const span = Math.max(list.length - 1, 1);
+  const pts = list.map((p, i) => ({
+    ...p,
+    x: L + (i / span) * plotW,
+    y: T + plotH - ((p.avgMs || 0) / yMax) * plotH,
+  }));
+  const line = smoothPath(pts);
+  const area = pts.length
+    ? `${line} L ${pts[pts.length - 1].x} ${T + plotH} L ${pts[0].x} ${T + plotH} Z`
+    : "";
+  const ticks = [yMax, yMax / 2, 0];
+
   return (
-    <Card style={{ padding: "8px 10px", height: "100%" }}>
+    <Card style={{ padding: "8px 10px 6px", height: "100%" }}>
       <div style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>{title}</div>
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" style={{ flex: 1, minHeight: 0 }}>
-        <polygon points={area} fill={color} opacity="0.18" />
-        <polyline points={line} fill="none" stroke={color} strokeWidth="2.5" />
-        {pts.map((p, i) => (
-          <circle key={list[i].key || list[i].label} cx={p[0]} cy={p[1]} r="3" fill="#fff" stroke={color} strokeWidth="2" />
+      <div style={{ fontSize: 9, color: "#94a3b8", fontWeight: 600, marginBottom: 2 }}>Average wait</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style={{ flex: 1, minHeight: 0 }}>
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {ticks.map((tick) => {
+          const y = T + plotH - (tick / yMax) * plotH;
+          return (
+            <g key={tick}>
+              <line x1={L} y1={y} x2={W - R} y2={y} stroke="#e8eef5" strokeWidth="1" />
+              <text x={L - 6} y={y + 3} textAnchor="end" fontSize="8" fill="#94a3b8" fontWeight="600">{fmtAxis(tick)}</text>
+            </g>
+          );
+        })}
+        {area ? <path d={area} fill={`url(#${gid})`} /> : null}
+        {line ? <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {pts.map((p) => (
+          <g key={p.key || p.label}>
+            <text x={p.x} y={Math.max(10, p.y - 7)} textAnchor="middle" fontSize="8" fontWeight="700" fill={color}>{p.avgLabel || "00:00"}</text>
+            <circle cx={p.x} cy={p.y} r="3.2" fill="#fff" stroke={color} strokeWidth="2" />
+            <text x={p.x} y={H - 8} textAnchor="middle" fontSize="8" fontWeight="600" fill="#64748b">{monthTick(p)}</text>
+          </g>
         ))}
       </svg>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(list.length, 1)}, 1fr)`, fontSize: 9, color: "#64748b", fontWeight: 700, textAlign: "center" }}>
-        {list.map((p) => (
-          <span key={p.key || p.label} style={{ lineHeight: 1.15 }}>
-            <span style={{ display: "block" }}>{p.label}</span>
-            <span style={{ display: "block" }}>{p.avgLabel || "00:00"}</span>
-          </span>
-        ))}
-      </div>
     </Card>
   );
 }
