@@ -278,15 +278,6 @@ function RankList({ title, rows, nameKey, valueKey, accent }) {
   );
 }
 
-function Stat({ label, value }) {
-  return (
-    <div style={{ textAlign: "center", minWidth: 0 }}>
-      <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 800, color: "#0f172a" }}>{value ?? 0}</div>
-    </div>
-  );
-}
-
 export default function MeetingMode() {
   const clock = useClock();
   const { location, setLocation, setDateRange, setFactory } = useDashboard();
@@ -505,37 +496,53 @@ export default function MeetingMode() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
-            <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-around", padding: "0 8px" }}>
-              <Stat label="Today Begin" value={data?.today?.begins} />
-              <Stat label="Check In" value={data?.today?.checkins} />
-              <Stat label="Check Out" value={data?.today?.checkouts} />
-              <Stat label="Inside" value={k.insideNow} />
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
+            <Card style={{ padding: "8px 12px", justifyContent: "center" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>Today</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 8 }}>
+                {[
+                  ["Begin", data?.today?.begins, "#15803d"],
+                  ["Check In", data?.today?.checkins, "#1d4ed8"],
+                  ["Check Out", data?.today?.checkouts, "#c2410c"],
+                  ["Inside", k.insideNow, "#0f172a"],
+                ].map(([label, value, color]) => (
+                  <div key={label} style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b" }}>{label}</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color, lineHeight: 1.05 }}>{value ?? 0}</div>
+                  </div>
+                ))}
+              </div>
             </Card>
-            <Card style={{ padding: "8px 10px" }}>
-              <div style={{ ...headingStyle, fontSize: 14, marginBottom: 4 }}>Plants Over 4 Hours</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }}>
+            <Card style={{ padding: "8px 12px", justifyContent: "center" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>Plants Over 4 Hours</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 12, rowGap: 3 }}>
                 {overPlants.length ? overPlants.map((f) => (
-                  <div key={f.factoryId} style={{ fontSize: 12 }}>
-                    <span style={{ color: "#64748b" }}>{f.factoryName} </span>
-                    <b style={{ color: "#b91c1c" }}>{f.overTimeCount}</b>
-                    <span style={{ color: "#94a3b8" }}>/{f.waitingCount}</span>
+                  <div key={f.factoryId} style={{ display: "flex", justifyContent: "space-between", gap: 6, minWidth: 0 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.factoryName}</span>
+                    <span style={{ fontSize: 12, flexShrink: 0 }}>
+                      <b style={{ color: "#b91c1c" }}>{f.overTimeCount}</b>
+                      <span style={{ color: "#94a3b8" }}>/{f.waitingCount}</span>
+                    </span>
                   </div>
                 )) : <span style={{ fontSize: 12, color: "#94a3b8" }}>None</span>}
               </div>
             </Card>
             {worst.map((f) => (
-              <Card key={f.factoryId} accent={f.worstVehicle ? "#ef4444" : "#e2e8f0"} style={{ padding: "7px 10px" }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.factoryName}</div>
-                {f.worstVehicle ? (
-                  <>
-                    <div style={{ fontSize: 13, fontWeight: 800, marginTop: 2 }}>{f.worstVehicle}</div>
-                    <div style={{ fontSize: 11, color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#b91c1c" }}>{f.worstWaitLabel}</div>
-                  </>
-                ) : (
-                  <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 10 }}>No delay</div>
-                )}
+              <Card key={f.factoryId} accent={f.worstVehicle ? "#ef4444" : "#cbd5e1"} style={{ padding: "8px 10px", flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.factoryName}</div>
+                  {f.worstVehicle ? (
+                    <>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstVehicle}</div>
+                      <div style={{ fontSize: 11, color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#15803d", marginTop: 6 }}>No delay</div>
+                  )}
+                </div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: f.worstVehicle ? "#b91c1c" : "#94a3b8", flexShrink: 0, lineHeight: 1 }}>
+                  {f.worstVehicle ? f.worstWaitLabel : "—"}
+                </div>
               </Card>
             ))}
           </div>
