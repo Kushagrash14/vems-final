@@ -302,10 +302,12 @@ export default function MeetingMode() {
           />
           <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.1, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>
-              V.E.M.S <span style={{ fontWeight: 600, color: "#64748b" }}>—</span> Vehicle Entry Management System
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8, whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.18em", color: "#0f172a" }}>V.E.M.S</span>
+              <span style={{ width: 1, height: 12, background: "#cbd5e1", alignSelf: "center" }} />
+              <span style={{ fontSize: 12, fontWeight: 500, letterSpacing: "0.01em", color: "#334155" }}>Vehicle Entry Management System</span>
             </div>
-            <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>Meeting Mode · Standard {STANDARD}</div>
+            <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Standard {STANDARD}</div>
           </div>
         </div>
         <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#334155" }}>{clock}</div>
