@@ -219,7 +219,9 @@ function getStage(trip, user) {
   ) {
     return STAGES.READY_FOR_EXIT_CHECKOUT;
   }
-
+    if (!isIntraPlant && tripState === "ACTIVE" && loadStatus === "pending" && type === "internal_transfer" && location === "inside_factory" && atCurrentFactory) {
+    return STAGES.READY_FOR_DISPATCH_CHECKOUT;
+  }
 
   if (!isIntraPlant && 
     (tripState === "COMPLETED" || tripState === "ACTIVE") && 
