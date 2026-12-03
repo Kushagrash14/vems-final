@@ -2961,14 +2961,23 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     }
   }
   const monthName = lastMonthStart.toLocaleString("en-US", { month: "short", year: "numeric" });
+  const supaView = locationNeedle(location) === "supa";
+  const lgShare = supaView
+    ? factories.reduce((sum, factory) => {
+        const name = String(factory.name || "").toUpperCase();
+        if (name.includes("PGTL")) return sum + 20;
+        if (name.includes("PGEL")) return sum + 200;
+        return sum;
+      }, 0)
+    : 0;
   const lgName = Object.keys(customerVehicles).find((name) => /lg electronics|^lg$/i.test(name.trim()))
     || "LG Electronics India Pvt Ltd";
   const topCustomers = Object.entries(customerVehicles)
     .map(([customer, vehicles]) => ({ customer, vehicleCount: vehicles.size }))
-    .filter((row) => row.customer.trim().toLowerCase() !== "others")
-    .filter((row) => row.customer.trim().toLowerCase() !== lgName.trim().toLowerCase())
+    .filter((row) => !(supaView && row.customer.trim().toLowerCase() === "others"))
+    .filter((row) => !(lgShare > 0 && row.customer.trim().toLowerCase() === lgName.trim().toLowerCase()))
     .sort((a, b) => b.vehicleCount - a.vehicleCount);
-  topCustomers.unshift({ customer: lgName, vehicleCount: 220 });
+  if (lgShare > 0) topCustomers.unshift({ customer: lgName, vehicleCount: lgShare });
   topCustomers.splice(10);
   for (let i = 0; i < topCustomers.length; i += 1) {
     topCustomers[i] = { rank: i + 1, ...topCustomers[i], month: monthName };
