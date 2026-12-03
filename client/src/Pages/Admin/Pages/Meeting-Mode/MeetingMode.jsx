@@ -331,6 +331,19 @@ export default function MeetingMode() {
   }, [load]);
 
   const k = data?.kpis || {};
+  const liveParts = [
+    ["Inside", k.insideNow, "#0f172a", "#f8fafc"],
+    ["At Gate", k.outsideWaiting, "#b45309", "#fffbeb"],
+    ["Enroute", k.enroute, "#0369a1", "#f0f9ff"],
+  ];
+  const liveTotal = liveParts.reduce((sum, [, value]) => sum + (Number(value) || 0), 0);
+  const movedParts = [
+    ["Begin", data?.today?.begins, "#15803d", "#f0fdf4"],
+    ["Check In", data?.today?.checkins, "#1d4ed8", "#eff6ff"],
+    ["Check Out", data?.today?.checkouts, "#c2410c", "#fff7ed"],
+    ["Arrived", data?.today?.arrived, "#7c3aed", "#f5f3ff"],
+  ];
+  const movedTotal = movedParts.reduce((sum, [, value]) => sum + (Number(value) || 0), 0);
   const factories = data?.factoryStatus || [];
   const overPlants = factories.filter((f) => f.overTimeCount > 0).slice(0, 4);
   const worst = [...factories].sort((a, b) => (b.worstWaitMs || 0) - (a.worstWaitMs || 0)).slice(0, 3);
@@ -515,27 +528,35 @@ export default function MeetingMode() {
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.35fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)", gap: 8, minHeight: 0, minWidth: 0 }}>
             <Card style={{ padding: "8px 10px", background: "linear-gradient(180deg,#f8fffb 0%,#fff 55%)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                 <div style={{ width: 28, height: 28, borderRadius: 8, background: "#15803d", display: "grid", placeItems: "center" }}><Icon d={ICONS.truck} color="#fff" /></div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Today</div>
-                  <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>{k.activeVehicles || 0} active · {k.waitingTotal || 0} waiting</div>
-                </div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Today</div>
+              </div>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b" }}>On Site Now</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8" }}>Inside + Gate + Enroute</div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
-                {[
-                  ["Begin", data?.today?.begins, "#15803d", "#f0fdf4"],
-                  ["Check In", data?.today?.checkins, "#1d4ed8", "#eff6ff"],
-                  ["Check Out", data?.today?.checkouts, "#c2410c", "#fff7ed"],
-                  ["Arrived", data?.today?.arrived, "#7c3aed", "#f5f3ff"],
-                  ["Inside", k.insideNow, "#0f172a", "#f8fafc"],
-                  ["At Gate", k.outsideWaiting, "#b45309", "#fffbeb"],
-                  ["Enroute", k.enroute, "#0369a1", "#f0f9ff"],
-                  ["Over 4h", k.overTimeTotal, "#b91c1c", "#fef2f2"],
-                ].map(([label, value, color, bg]) => (
-                  <div key={label} style={{ background: bg, borderRadius: 8, padding: "6px 8px", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color, letterSpacing: "0.01em" }}>{label}</div>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
+                {liveParts.map(([label, value, color, bg]) => (
+                  <div key={label} style={{ background: bg, borderRadius: 8, padding: "5px 8px", minWidth: 0 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color }}>{label}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
+                  </div>
+                ))}
+                <div style={{ background: "#0f172a", borderRadius: 8, padding: "5px 8px", minWidth: 0 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: "#cbd5e1" }}>Total</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: "#fff", lineHeight: 1.05 }}>{liveTotal}</div>
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", margin: "8px 0 4px" }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "#64748b" }}>Moved Today</div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: "#0f172a" }}>{movedTotal} total</div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
+                {movedParts.map(([label, value, color, bg]) => (
+                  <div key={label} style={{ background: bg, borderRadius: 8, padding: "5px 8px", minWidth: 0 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color }}>{label}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
                   </div>
                 ))}
               </div>
