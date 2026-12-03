@@ -353,8 +353,8 @@ export default function MeetingMode() {
     >
       <div
         style={{
-          background: "#fff",
-          borderBottom: "1px solid #e6ebf2",
+          background: "#4b5563",
+          borderBottom: "1px solid #3f4754",
           padding: "0 16px",
           display: "flex",
           alignItems: "center",
@@ -362,7 +362,7 @@ export default function MeetingMode() {
           gap: 12,
           minWidth: 0,
           overflow: "hidden",
-          color: "#0f172a",
+          color: "#f8fafc",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
@@ -373,15 +373,15 @@ export default function MeetingMode() {
           />
           <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#f8fafc", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               <span style={{ fontWeight: 700, letterSpacing: "0.12em" }}>V.E.M.S</span>
-              <span style={{ fontWeight: 500, color: "#64748b" }}> — </span>
+              <span style={{ fontWeight: 500, color: "#cbd5e1" }}> — </span>
               <span style={{ fontWeight: 500 }}>Vehicle Entry Management System</span>
             </div>
-            <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Gate 10 min · Inside 4 hr</div>
+            <div style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Gate 10 min · Inside 4 hr</div>
           </div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#334155" }}>{clock}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#f8fafc" }}>{clock}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 10, fontWeight: 800, color: "#15803d", background: "#dcfce7", borderRadius: 999, padding: "3px 8px" }}>LIVE</span>
           {[{ value: "", label: "All" }, ...LOCATION_OPTIONS].map((opt) => {
@@ -398,8 +398,8 @@ export default function MeetingMode() {
                   padding: "4px 10px",
                   fontSize: 12,
                   fontWeight: 700,
-                  background: active ? "#0f172a" : "#f1f5f9",
-                  color: active ? "#fff" : "#334155",
+                  background: active ? "#f8fafc" : "rgba(255,255,255,0.12)",
+                  color: active ? "#1f2937" : "#f8fafc",
                 }}
               >
                 {opt.label}
@@ -414,7 +414,7 @@ export default function MeetingMode() {
             onChange={(v) => setPlantId(v)}
             getPopupContainer={() => document.body}
           />
-          <div style={{ width: 1, height: 18, background: "#e2e8f0" }} />
+          <div style={{ width: 1, height: 18, background: "rgba(255,255,255,0.28)" }} />
           <Dropdown
             menu={{
               items: [
@@ -438,10 +438,10 @@ export default function MeetingMode() {
             <div style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
               <Avatar size={24} icon={<UserOutlined style={{ fontSize: 12 }} />} style={{ backgroundColor: "#077A7D" }} />
               <div style={{ lineHeight: 1.1 }}>
-                <Text strong style={{ fontSize: 12, display: "block" }}>{user?.name || "System Admin"}</Text>
-                <Text type="secondary" style={{ fontSize: 10 }}>Administrator</Text>
+                <Text strong style={{ fontSize: 12, display: "block", color: "#f8fafc" }}>{user?.name || "System Admin"}</Text>
+                <Text style={{ fontSize: 10, color: "#e2e8f0" }}>Administrator</Text>
               </div>
-              <DownOutlined style={{ fontSize: 10, color: "#8c8c8c" }} />
+              <DownOutlined style={{ fontSize: 10, color: "#e2e8f0" }} />
             </div>
           </Dropdown>
         </div>
