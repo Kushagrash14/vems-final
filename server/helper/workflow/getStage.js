@@ -209,8 +209,16 @@ function getStage(trip, user) {
       : STAGES.READY_FOR_DISPATCH_CHECKOUT;
   }
 
-  if (!isIntraPlant && tripState === "ACTIVE" && loadStatus === "pending" && type === "internal_transfer" && location === "inside_factory" && atCurrentFactory) {
-    return STAGES.READY_FOR_DISPATCH_CHECKOUT;
+  // Fallback for old stuck external_delivery trips already in enroute/IN_TRANSIT
+  if (
+    !isIntraPlant &&
+    type === "external_delivery" &&
+    location === "enroute" &&
+    tripState === "ACTIVE" &&
+    atCurrentFactory
+  ) {
+    return STAGES.READY_FOR_EXIT_CHECKOUT;
+  }
   }
 
   if (!isIntraPlant && 
