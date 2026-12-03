@@ -353,8 +353,8 @@ export default function MeetingMode() {
     >
       <div
         style={{
-          background: "#4b5563",
-          borderBottom: "1px solid #3f4754",
+          background: "linear-gradient(90deg, #ffffff 0%, #f7f9fc 32%, #e7eef6 100%)",
+          borderBottom: "1px solid #d5dee8",
           padding: "0 16px",
           display: "flex",
           alignItems: "center",
@@ -362,26 +362,28 @@ export default function MeetingMode() {
           gap: 12,
           minWidth: 0,
           overflow: "hidden",
-          color: "#f8fafc",
+          color: "#0f172a",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <img
-            src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png"
-            alt="PG"
-            style={{ height: 36, width: "auto", objectFit: "contain", display: "block" }}
-          />
+          <div style={{ width: 40, height: 40, borderRadius: 10, background: "#fff", border: "1px solid #e6ebf2", boxShadow: "0 1px 2px rgba(15,23,42,.06)", display: "grid", placeItems: "center", flexShrink: 0 }}>
+            <img
+              src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png"
+              alt="PG"
+              style={{ height: 28, width: "auto", objectFit: "contain", display: "block" }}
+            />
+          </div>
           <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#f8fafc", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               <span style={{ fontWeight: 700, letterSpacing: "0.12em" }}>V.E.M.S</span>
-              <span style={{ fontWeight: 500, color: "#cbd5e1" }}> — </span>
+              <span style={{ fontWeight: 500, color: "#64748b" }}> — </span>
               <span style={{ fontWeight: 500 }}>Vehicle Entry Management System</span>
             </div>
-            <div style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Gate 10 min · Inside 4 hr</div>
+            <div style={{ fontSize: 10, color: "#64748b", fontWeight: 500, marginTop: 3 }}>Meeting Mode · Gate 10 min · Inside 4 hr</div>
           </div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#f8fafc" }}>{clock}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: "#334155" }}>{clock}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 10, fontWeight: 800, color: "#15803d", background: "#dcfce7", borderRadius: 999, padding: "3px 8px" }}>LIVE</span>
           {[{ value: "", label: "All" }, ...LOCATION_OPTIONS].map((opt) => {
@@ -398,8 +400,9 @@ export default function MeetingMode() {
                   padding: "4px 10px",
                   fontSize: 12,
                   fontWeight: 700,
-                  background: active ? "#f8fafc" : "rgba(255,255,255,0.12)",
-                  color: active ? "#1f2937" : "#f8fafc",
+                  background: active ? "#0f172a" : "#fff",
+                  color: active ? "#fff" : "#334155",
+                  boxShadow: "0 1px 2px rgba(15,23,42,.05)",
                 }}
               >
                 {opt.label}
@@ -414,7 +417,7 @@ export default function MeetingMode() {
             onChange={(v) => setPlantId(v)}
             getPopupContainer={() => document.body}
           />
-          <div style={{ width: 1, height: 18, background: "rgba(255,255,255,0.28)" }} />
+          <div style={{ width: 1, height: 18, background: "#d5dee8" }} />
           <Dropdown
             menu={{
               items: [
@@ -438,10 +441,10 @@ export default function MeetingMode() {
             <div style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
               <Avatar size={24} icon={<UserOutlined style={{ fontSize: 12 }} />} style={{ backgroundColor: "#077A7D" }} />
               <div style={{ lineHeight: 1.1 }}>
-                <Text strong style={{ fontSize: 12, display: "block", color: "#f8fafc" }}>{user?.name || "System Admin"}</Text>
-                <Text style={{ fontSize: 10, color: "#e2e8f0" }}>Administrator</Text>
+                <Text strong style={{ fontSize: 12, display: "block", color: "#0f172a" }}>{user?.name || "System Admin"}</Text>
+                <Text style={{ fontSize: 10, color: "#64748b" }}>Administrator</Text>
               </div>
-              <DownOutlined style={{ fontSize: 10, color: "#e2e8f0" }} />
+              <DownOutlined style={{ fontSize: 10, color: "#64748b" }} />
             </div>
           </Dropdown>
         </div>
