@@ -77,15 +77,15 @@ function Card({ children, style, accent }) {
 
 function Kpi({ title, value, sub, icon, color, bg }) {
   return (
-    <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "10px 14px", minWidth: 0 }}>
-      <div style={{ width: 42, height: 42, borderRadius: 12, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-        <Icon d={icon} color={color} size={22} />
+    <Card style={{ justifyContent: "center", gap: 4, padding: "8px 10px", minWidth: 0 }}>
+      <div style={{ fontSize: 12, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.15 }}>{title}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <div style={{ width: 32, height: 32, borderRadius: 10, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
+          <Icon d={icon} color={color} size={18} />
+        </div>
+        <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", lineHeight: 1 }}>{value ?? 0}</div>
       </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-        <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
-        {sub ? <div style={{ fontSize: 11, color: "#94a3b8" }}>{sub}</div> : null}
-      </div>
+      {sub ? <div style={{ fontSize: 10, color: "#94a3b8", lineHeight: 1.1 }}>{sub}</div> : null}
     </Card>
   );
 }
@@ -146,15 +146,19 @@ function Bars({ title, rows, tint }) {
 }
 
 function fmtAxis(ms) {
-  const hours = Math.round((ms || 0) / 3600000);
-  return hours ? `${hours}h` : "0";
+  const totalMin = Math.round((ms || 0) / 60000);
+  if (totalMin <= 0) return "0";
+  if (totalMin < 60) return `${totalMin}m`;
+  const hours = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  return mins ? `${hours}h ${mins}m` : `${hours}h`;
 }
 
 function niceCeilMs(ms) {
-  const hours = Math.max(1, (ms || 0) / 3600000);
-  const steps = [1, 2, 3, 4, 6, 8, 12, 16, 24, 36, 48];
-  const step = steps.find((s) => s >= hours) || Math.ceil(hours);
-  return step * 3600000;
+  const minutes = Math.max(10, (ms || 0) / 60000);
+  const steps = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1440, 2880];
+  const step = steps.find((s) => s >= minutes) || Math.ceil(minutes / 60) * 60;
+  return step * 60000;
 }
 
 function smoothPath(pts) {
@@ -178,7 +182,7 @@ function smoothPath(pts) {
 function Trend({ title, points, color }) {
   const list = points || [];
   const gid = `fill-${title.replace(/[^a-z0-9]/gi, "")}`;
-  const yMax = niceCeilMs(Math.max(...list.map((p) => p.avgMs || 0), 3600000));
+  const yMax = niceCeilMs(Math.max(...list.map((p) => p.avgMs || 0), 1));
   const span = Math.max(list.length - 1, 1);
   const pts = list.map((p, i) => ({
     ...p,
@@ -193,9 +197,9 @@ function Trend({ title, points, color }) {
   return (
     <Card style={{ padding: "10px 12px 8px", height: "100%" }}>
       <div style={{ ...headingStyle, marginBottom: 2 }}>{title}</div>
-      <div style={{ flex: 1, minHeight: 0, marginTop: 8, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
+      <div style={{ flex: 1, minHeight: 0, marginTop: 8, display: "grid", gridTemplateColumns: "36px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) 16px", minWidth: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "6px 0 2px", color: "#94a3b8", fontSize: 10, fontWeight: 600, lineHeight: 1 }}>
-          {ticks.map((tick) => <span key={tick}>{fmtAxis(tick)}</span>)}
+          {ticks.map((tick, i) => <span key={`${tick}-${i}`}>{fmtAxis(tick)}</span>)}
         </div>
         <div style={{ position: "relative", minWidth: 0, minHeight: 0 }}>
           <div style={{ position: "absolute", left: 0, right: 0, top: 4, bottom: 0 }}>
@@ -488,7 +492,7 @@ export default function MeetingMode() {
               gap: 8,
             }}
           >
-            <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "84px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
+            <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "96px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
                 <Kpi title="Active Trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
                 <Kpi title="Inside Now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
