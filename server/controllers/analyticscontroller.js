@@ -3106,8 +3106,10 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     return out;
   };
 
-  const dailyGateWait = seriesFromMap(gateDayMap, todayStart, 7, GATE_STANDARD_MS);
-  const dailyPlantWait = seriesFromMap(plantDayMap, todayStart, 7, PLANT_STANDARD_MS);
+  const gateWindow = seriesFromMap(gateDayMap, todayStart, 8, GATE_STANDARD_MS);
+  const plantWindow = seriesFromMap(plantDayMap, todayStart, 8, PLANT_STANDARD_MS);
+  const dailyGateWait = gateWindow.slice(0, 7);
+  const dailyPlantWait = plantWindow.slice(0, 7);
   const monthlyGateWait = monthSeries(gateMonthMap);
   const monthlyPlantWait = monthSeries(plantMonthMap);
 
@@ -3119,8 +3121,8 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     return Math.round(withData.reduce((s, r) => s + r.avgMs, 0) / withData.length);
   };
 
-  const gateAvg = completedAvg(dailyGateWait);
-  const plantAvg = completedAvg(dailyPlantWait);
+  const gateAvg = completedAvg(gateWindow);
+  const plantAvg = completedAvg(plantWindow);
 
   const todayCounts = { checkins: 0, checkouts: 0, begins: 0, arrived: 0 };
   for (const row of todayHistoryAgg) {
