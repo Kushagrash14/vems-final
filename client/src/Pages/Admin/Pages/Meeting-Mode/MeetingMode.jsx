@@ -252,29 +252,30 @@ function Pill({ children, hot }) {
   );
 }
 
-function RankList({ title, rows, nameKey, valueKey, accent }) {
+function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 8, emptyText = "No vehicles over 4 hours", valueWidth = 72 }) {
   return (
     <Card accent={accent} style={{ height: "100%" }}>
-      <div style={{ padding: "8px 12px", ...headingStyle, borderBottom: "1px solid #eef2f6", background: "#fafbfc" }}>
-        {title}
+      <div style={{ padding: "8px 12px", borderBottom: "1px solid #eef2f6", background: "#fafbfc" }}>
+        <div style={headingStyle}>{title}</div>
+        {hint ? <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600, marginTop: 1 }}>{hint}</div> : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
           <tbody>
-            {(rows || []).slice(0, 8).map((r, i) => (
+            {(rows || []).slice(0, limit).map((r, i) => (
               <tr key={`${r[nameKey]}-${i}`} style={{ height: 22 }}>
                 <td style={{ width: 22, padding: "0 4px 0 8px", color: "#94a3b8", fontSize: 11, fontWeight: 700 }}>{i + 1}</td>
                 <td style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r[nameKey]}>
                   {r[nameKey] || "—"}
                 </td>
-                <td style={{ width: 72, textAlign: "right", paddingRight: 8 }}>
+                <td style={{ width: valueWidth, textAlign: "right", paddingRight: 8 }}>
                   <Pill hot={r.overStandard || valueKey === "overTimeCount"}>{r[valueKey] ?? "—"}</Pill>
                 </td>
               </tr>
             ))}
             {!rows?.length ? (
               <tr>
-                <td colSpan={3} style={{ padding: 12, textAlign: "center", color: "#94a3b8", fontSize: 12 }}>No vehicles over 4 hours</td>
+                <td colSpan={3} style={{ padding: 12, textAlign: "center", color: "#94a3b8", fontSize: 12 }}>{emptyText}</td>
               </tr>
             ) : null}
           </tbody>
@@ -480,15 +481,14 @@ export default function MeetingMode() {
                 <Kpi title="At Gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
                 <Kpi title="Over 4 Hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
                 <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
-                <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "10px 12px", minWidth: 0, background: "linear-gradient(135deg,#f0f9ff 0%,#ffffff 68%)", borderColor: "#bae6fd" }}>
-                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "#e0f2fe", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                    <Icon d={ICONS.gps} color="#0284c7" size={22} />
+                <Card style={{ justifyContent: "center", gap: 6, padding: "8px 10px", minWidth: 0, background: "linear-gradient(180deg,#f0f9ff 0%,#ffffff 70%)", borderColor: "#bae6fd" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 10, background: "#e0f2fe", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                      <Icon d={ICONS.gps} color="#0284c7" size={18} />
+                    </div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>GPS</div>
                   </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 12, color: "#0369a1", fontWeight: 800, letterSpacing: "0.08em" }}>GPS</div>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", lineHeight: 1.05, marginTop: 1 }}>Under</div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: "0.04em", textTransform: "uppercase" }}>Development</div>
-                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: "#0369a1", lineHeight: 1.15 }}>Under development</div>
                 </Card>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, minWidth: 0 }}>
@@ -508,7 +508,7 @@ export default function MeetingMode() {
               <RankList title={`Top Customers${data?.topCustomers?.[0]?.month ? ` · ${data.topCustomers[0].month}` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
               <RankList title="Vehicles Over 4 Hours" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
               <RankList title="Longest Supplier Wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
-              <RankList title="Longest Vehicle Wait" rows={data?.topWaitTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#0369a1" />
+              <RankList title="Top 5 · No GPS" hint="Owner vehicles · most used" rows={data?.gpsNotInstalled} nameKey="vehicleNumber" valueKey="tripLabel" accent="#0284c7" limit={5} emptyText="No owner vehicle without GPS" valueWidth={78} />
             </div>
           </div>
 

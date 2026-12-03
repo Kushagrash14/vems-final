@@ -2838,7 +2838,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
       }
     : {};
 
-  const [activeTrips, waitingTrips, todayHistoryAgg, recentTrips] = await Promise.all([
+  const [activeTrips, waitingTrips, todayHistoryAgg, recentTrips, gpsNotInstalled] = await Promise.all([
     Trip.find(activeMatch)
       .select(
         "tripState location status loadStatus purpose type materials waitingSince checkedInAt arrivedAt currentFactoryId destinationFactoryId sourceFactoryId vehicleId externalSource"
@@ -2879,6 +2879,32 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     })
       .select("arrivedAt checkedInAt tripHistory.action tripHistory.timestamp")
       .lean(),
+    (async () => {
+      const owned = await Vehicle.find(
+        { type: "internal", isActive: { $ne: false }, gpsInstalled: { $ne: true } },
+        { _id: 1, vehicleNumber: 1 }
+      ).lean();
+      if (!owned.length) return [];
+      const numbers = new Map(owned.map((v) => [String(v._id), v.vehicleNumber]));
+      const ranked = await Trip.aggregate([
+        {
+          $match: {
+            vehicleId: { $in: owned.map((v) => v._id) },
+            tripState: { $ne: "CANCELLED" },
+            ...historyScope,
+          },
+        },
+        { $group: { _id: "$vehicleId", trips: { $sum: 1 } } },
+        { $sort: { trips: -1 } },
+        { $limit: 5 },
+      ]);
+      return ranked.map((r, idx) => ({
+        rank: idx + 1,
+        vehicleNumber: numbers.get(String(r._id)) || "—",
+        trips: r.trips,
+        tripLabel: `${r.trips} trips`,
+      }));
+    })(),
   ]);
 
   let insideNow = 0;
@@ -3167,6 +3193,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     monthlyPlantWait,
     topWaitTrucks,
     topWaitSuppliers,
+    gpsNotInstalled,
     topCustomers,
     today: todayCounts,
     factoryStatus,

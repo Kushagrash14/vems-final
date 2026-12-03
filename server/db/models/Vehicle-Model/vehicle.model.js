@@ -53,7 +53,9 @@ const VehicleSchema = new mongoose.Schema({
   purpose: String,
   PUCExpiry: Date,
 
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
+
+  gpsInstalled: { type: Boolean, default: false, index: true }
 
 }, { timestamps: true });
 
