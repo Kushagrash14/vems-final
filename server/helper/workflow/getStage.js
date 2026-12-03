@@ -219,7 +219,7 @@ function getStage(trip, user) {
   ) {
     return STAGES.READY_FOR_EXIT_CHECKOUT;
   }
-  }
+
 
   if (!isIntraPlant && 
     (tripState === "COMPLETED" || tripState === "ACTIVE") && 
