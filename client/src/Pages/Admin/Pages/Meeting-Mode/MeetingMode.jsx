@@ -252,7 +252,7 @@ function Pill({ children, hot }) {
   );
 }
 
-function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 8, emptyText = "No vehicles over 4 hours", valueWidth = 72 }) {
+function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 10, emptyText = "No vehicles over 4 hours", valueWidth = 72 }) {
   return (
     <Card accent={accent} style={{ height: "100%" }}>
       <div style={{ padding: "8px 12px", borderBottom: "1px solid #eef2f6", background: "#fafbfc" }}>
@@ -260,10 +260,10 @@ function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 8, emp
         {hint ? <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600, marginTop: 1 }}>{hint}</div> : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+        <table style={{ width: "100%", height: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
           <tbody>
             {(rows || []).slice(0, limit).map((r, i) => (
-              <tr key={`${r[nameKey]}-${i}`} style={{ height: 22 }}>
+              <tr key={`${r[nameKey]}-${i}`}>
                 <td style={{ width: 22, padding: "0 4px 0 8px", color: "#94a3b8", fontSize: 11, fontWeight: 700 }}>{i + 1}</td>
                 <td style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r[nameKey]}>
                   {r[nameKey] || "—"}
@@ -347,7 +347,7 @@ export default function MeetingMode() {
   const factories = data?.factoryStatus || [];
   const overPlants = factories.filter((f) => f.overTimeCount > 0).slice(0, 4);
   const worst = [...factories].sort((a, b) => (b.worstWaitMs || 0) - (a.worstWaitMs || 0)).slice(0, 3);
-  const overTrucks = (data?.topWaitTrucks || []).filter((t) => t.overStandard).slice(0, 8);
+  const overTrucks = (data?.topWaitTrucks || []).filter((t) => t.overStandard).slice(0, 10);
 
   return (
     <div
