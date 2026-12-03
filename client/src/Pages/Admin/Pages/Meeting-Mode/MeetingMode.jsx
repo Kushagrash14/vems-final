@@ -353,7 +353,7 @@ export default function MeetingMode() {
     >
       <div
         style={{
-          background: "linear-gradient(90deg, #ffffff 0%, #f7f9fc 32%, #e7eef6 100%)",
+          background: "linear-gradient(105deg, #ffffff 0%, #f5f9fc 36%, #e4eef7 70%, #d5e5f4 100%)",
           borderBottom: "1px solid #d5dee8",
           padding: "0 16px",
           display: "flex",
@@ -366,13 +366,11 @@ export default function MeetingMode() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 10, background: "#fff", border: "1px solid #e6ebf2", boxShadow: "0 1px 2px rgba(15,23,42,.06)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-            <img
-              src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png"
-              alt="PG"
-              style={{ height: 28, width: "auto", objectFit: "contain", display: "block" }}
-            />
-          </div>
+          <img
+            src="https://cms-complaint-avidence.s3.eu-north-1.amazonaws.com/pg-logo-Photoroom.png"
+            alt="PG"
+            style={{ height: 36, width: "auto", objectFit: "contain", display: "block" }}
+          />
           <div style={{ width: 2, height: 28, background: "#ef4444", borderRadius: 2 }} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.15, letterSpacing: "0.01em", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
