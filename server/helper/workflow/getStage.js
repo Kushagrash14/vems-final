@@ -204,7 +204,9 @@ function getStage(trip, user) {
     status === "ROUTE_CHANGED" &&
     atCurrentFactory
   ) {
-    return STAGES.READY_FOR_DISPATCH_CHECKOUT;
+    return type === "external_delivery"
+      ? STAGES.READY_FOR_EXIT_CHECKOUT
+      : STAGES.READY_FOR_DISPATCH_CHECKOUT;
   }
 
   if (!isIntraPlant && tripState === "ACTIVE" && loadStatus === "pending" && type === "internal_transfer" && location === "inside_factory" && atCurrentFactory) {
