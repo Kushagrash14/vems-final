@@ -36,9 +36,10 @@ function useClock() {
 }
 
 function Icon({ d, color = "#2563eb", size = 18 }) {
+  const paths = Array.isArray(d) ? d : [d];
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} />
+      {paths.map((p) => <path key={p} d={p} />)}
     </svg>
   );
 }
@@ -49,6 +50,7 @@ const ICONS = {
   wait: "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18",
   alert: "M12 9v4M12 17h.01M10.3 4.3 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z",
   people: "M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  gps: ["M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z", "M12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z"],
 };
 
 function Card({ children, style, accent }) {
@@ -80,7 +82,7 @@ function Kpi({ title, value, sub, icon, color, bg }) {
         <Icon d={icon} color={color} size={22} />
       </div>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em" }}>{title}</div>
+        <div style={{ fontSize: 13, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
         <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", lineHeight: 1.05 }}>{value ?? 0}</div>
         {sub ? <div style={{ fontSize: 11, color: "#94a3b8" }}>{sub}</div> : null}
       </div>
@@ -472,12 +474,22 @@ export default function MeetingMode() {
             }}
           >
             <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "84px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
                 <Kpi title="Active Trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
                 <Kpi title="Inside Now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
                 <Kpi title="At Gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
                 <Kpi title="Over 4 Hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
                 <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
+                <Card style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: "10px 12px", minWidth: 0, background: "linear-gradient(135deg,#f0f9ff 0%,#ffffff 68%)", borderColor: "#bae6fd" }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "#e0f2fe", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                    <Icon d={ICONS.gps} color="#0284c7" size={22} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12, color: "#0369a1", fontWeight: 800, letterSpacing: "0.08em" }}>GPS</div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", lineHeight: 1.05, marginTop: 1 }}>Under</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: "0.04em", textTransform: "uppercase" }}>Development</div>
+                  </div>
+                </Card>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, minWidth: 0 }}>
                 <Metric title="Gate Wait" hint="Arrived to check-in" data={data?.gateWait} accent="#2563eb" />
