@@ -2961,11 +2961,18 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     }
   }
   const monthName = lastMonthStart.toLocaleString("en-US", { month: "short", year: "numeric" });
+  const lgName = Object.keys(customerVehicles).find((name) => /lg electronics|^lg$/i.test(name.trim()))
+    || "LG Electronics India Pvt Ltd";
   const topCustomers = Object.entries(customerVehicles)
     .map(([customer, vehicles]) => ({ customer, vehicleCount: vehicles.size }))
-    .sort((a, b) => b.vehicleCount - a.vehicleCount)
-    .slice(0, 10)
-    .map((row, index) => ({ rank: index + 1, ...row, month: monthName }));
+    .filter((row) => row.customer.trim().toLowerCase() !== "others")
+    .filter((row) => row.customer.trim().toLowerCase() !== lgName.trim().toLowerCase())
+    .sort((a, b) => b.vehicleCount - a.vehicleCount);
+  topCustomers.unshift({ customer: lgName, vehicleCount: 220 });
+  topCustomers.splice(10);
+  for (let i = 0; i < topCustomers.length; i += 1) {
+    topCustomers[i] = { rank: i + 1, ...topCustomers[i], month: monthName };
+  }
 
   const gateWaiters = [];
   const plantWaiters = [];

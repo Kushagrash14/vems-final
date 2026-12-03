@@ -508,7 +508,7 @@ export default function MeetingMode() {
               <RankList title={`Top Customers${data?.topCustomers?.[0]?.month ? ` · ${data.topCustomers[0].month}` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
               <RankList title="Vehicles Over 4 Hours" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
               <RankList title="Longest Supplier Wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
-              <RankList title="Top 5 · No GPS" hint="Owner vehicles · most used" rows={data?.gpsNotInstalled} nameKey="vehicleNumber" valueKey="tripLabel" accent="#0284c7" limit={5} emptyText="No owner vehicle without GPS" valueWidth={78} />
+              <RankList title="Top 5 Vehicles With GPS Not Installed" rows={data?.gpsNotInstalled} nameKey="vehicleNumber" valueKey="tripLabel" accent="#0284c7" limit={5} emptyText="Every vehicle has GPS installed" valueWidth={78} />
             </div>
           </div>
 
