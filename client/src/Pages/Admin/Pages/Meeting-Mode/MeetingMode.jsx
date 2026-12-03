@@ -77,15 +77,15 @@ function Card({ children, style, accent }) {
 
 function Kpi({ title, value, sub, icon, color, bg }) {
   return (
-    <Card style={{ alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 12px", minWidth: 0, textAlign: "center" }}>
-      <div style={{ fontSize: 15, color: "#334155", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{title}</div>
+    <Card style={{ display: "grid", gridTemplateRows: "20px 40px 28px", alignItems: "center", justifyItems: "center", gap: 4, padding: "10px 12px", minWidth: 0, textAlign: "center" }}>
+      <div style={{ fontSize: 15, color: "#334155", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>{title}</div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, minWidth: 0 }}>
         <div style={{ width: 38, height: 38, borderRadius: 12, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
           <Icon d={icon} color={color} size={20} />
         </div>
         <div style={{ fontSize: 32, fontWeight: 800, color: "#0f172a", lineHeight: 1, letterSpacing: "-0.03em" }}>{value ?? 0}</div>
       </div>
-      {sub ? <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600, lineHeight: 1.1 }}>{sub}</div> : null}
+      <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600, lineHeight: 1.15 }}>{sub || "\u00a0"}</div>
     </Card>
   );
 }
@@ -499,12 +499,12 @@ export default function MeetingMode() {
                 <Kpi title="At Gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
                 <Kpi title="Over 4 Hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
                 <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
-                <Card style={{ alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 12px", minWidth: 0, textAlign: "center", background: "linear-gradient(180deg,#f0f9ff 0%,#ffffff 70%)", borderColor: "#bae6fd" }}>
-                  <div style={{ fontSize: 15, color: "#334155", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>GPS</div>
+                <Card style={{ display: "grid", gridTemplateRows: "20px 40px 28px", alignItems: "center", justifyItems: "center", gap: 4, padding: "10px 12px", minWidth: 0, textAlign: "center", background: "linear-gradient(180deg,#f0f9ff 0%,#ffffff 70%)", borderColor: "#bae6fd" }}>
+                  <div style={{ fontSize: 15, color: "#334155", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>GPS</div>
                   <div style={{ width: 38, height: 38, borderRadius: 12, background: "#e0f2fe", display: "grid", placeItems: "center" }}>
                     <Icon d={ICONS.gps} color="#0284c7" size={20} />
                   </div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#0369a1", lineHeight: 1.15 }}>Under development</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: "#0369a1", lineHeight: 1.15 }}>Under development</div>
                 </Card>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, minWidth: 0 }}>
