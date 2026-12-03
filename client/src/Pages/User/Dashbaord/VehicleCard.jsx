@@ -360,7 +360,14 @@ const VehicleCard = React.forwardRef(({ vehicle, onClick, setSelectedTrip }, ref
   };
 
   const getActionLabel = (actor) => {
-    return ACTIONS[actor] || "Action Required Security";
+    const list = (Array.isArray(actor) ? actor : [actor]).filter(Boolean);
+    const names = [...new Set(list.map((key) => ACTIONS[key]).filter(Boolean))];
+    if (names.length === 1) return names[0];
+    if (names.length > 1) {
+      const roles = names.map((name) => name.replace("Action Required by ", ""));
+      return `Action Required by ${roles.join(" / ")}`;
+    }
+    return "Action Required";
   };
 
   // above the return, next to your other derived values
