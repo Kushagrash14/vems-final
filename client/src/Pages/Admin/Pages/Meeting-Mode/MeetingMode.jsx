@@ -252,7 +252,7 @@ function Pill({ children, hot }) {
   );
 }
 
-function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 10, emptyText = "No vehicles over 4 hours", valueWidth = 72 }) {
+function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 8, emptyText = "No vehicles over 4 hours", valueWidth = 72 }) {
   return (
     <Card accent={accent} style={{ height: "100%" }}>
       <div style={{ padding: "8px 12px", borderBottom: "1px solid #eef2f6", background: "#fafbfc" }}>
@@ -260,10 +260,10 @@ function RankList({ title, hint, rows, nameKey, valueKey, accent, limit = 10, em
         {hint ? <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600, marginTop: 1 }}>{hint}</div> : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
-        <table style={{ width: "100%", height: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
           <tbody>
             {(rows || []).slice(0, limit).map((r, i) => (
-              <tr key={`${r[nameKey]}-${i}`}>
+              <tr key={`${r[nameKey]}-${i}`} style={{ height: 22 }}>
                 <td style={{ width: 22, padding: "0 4px 0 8px", color: "#94a3b8", fontSize: 11, fontWeight: 700 }}>{i + 1}</td>
                 <td style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r[nameKey]}>
                   {r[nameKey] || "—"}
@@ -347,7 +347,7 @@ export default function MeetingMode() {
   const factories = data?.factoryStatus || [];
   const overPlants = factories.filter((f) => f.overTimeCount > 0).slice(0, 4);
   const worst = [...factories].sort((a, b) => (b.worstWaitMs || 0) - (a.worstWaitMs || 0)).slice(0, 3);
-  const overTrucks = (data?.topWaitTrucks || []).filter((t) => t.overStandard).slice(0, 10);
+  const overTrucks = (data?.topWaitTrucks || []).filter((t) => t.overStandard).slice(0, 8);
 
   return (
     <div
@@ -519,9 +519,9 @@ export default function MeetingMode() {
               </div>
             </div>
             <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 8 }}>
-              <RankList title={`Top Customers${data?.topCustomers?.[0]?.month ? ` · ${data.topCustomers[0].month}` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" />
+              <RankList title={`Top Customers${data?.topCustomers?.[0]?.month ? ` · ${data.topCustomers[0].month}` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" limit={10} />
               <RankList title="Vehicles Waiting Over 4 Hours · Live" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
-              <RankList title="Longest Supplier Wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" />
+              <RankList title="Longest Supplier Wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" limit={10} />
               <RankList title="Top 5 Vehicles With GPS Not Installed" rows={data?.gpsNotInstalled} nameKey="vehicleNumber" valueKey="tripLabel" accent="#0284c7" limit={5} emptyText="Every vehicle has GPS installed" valueWidth={78} />
             </div>
           </div>
