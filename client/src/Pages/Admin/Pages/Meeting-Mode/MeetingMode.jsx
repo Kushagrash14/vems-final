@@ -587,10 +587,10 @@ export default function MeetingMode() {
             {worst.map((f) => {
               const late = f.overTimeCount > 0;
               return (
-              <Card key={f.factoryId} style={{ padding: "8px 10px", background: late ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "#fff", borderColor: late ? "#fecaca" : "#e6ebf2" }}>
+              <Card key={f.factoryId} style={{ padding: "8px 10px", background: late ? "linear-gradient(180deg,#fff 0%,#fff7f7 100%)" : "linear-gradient(180deg,#f0fdf4 0%,#fff 70%)", borderColor: late ? "#fecaca" : "#bbf7d0" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                    <div style={{ width: 26, height: 26, borderRadius: 8, background: late ? "#b91c1c" : "#64748b", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                    <div style={{ width: 26, height: 26, borderRadius: 8, background: late ? "#b91c1c" : "#15803d", display: "grid", placeItems: "center", flexShrink: 0 }}>
                       <Icon d={ICONS.truck} color="#fff" />
                     </div>
                     <div style={{ minWidth: 0 }}>
@@ -598,7 +598,7 @@ export default function MeetingMode() {
                       <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.location || "Plant"}</div>
                     </div>
                   </div>
-                  <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.04em", color: late ? "#b91c1c" : "#475569", background: late ? "#fee2e2" : "#f1f5f9", borderRadius: 999, padding: "2px 7px", flexShrink: 0 }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.04em", color: late ? "#b91c1c" : "#15803d", background: late ? "#fee2e2" : "#dcfce7", borderRadius: 999, padding: "2px 7px", flexShrink: 0 }}>
                     {late ? "WORST" : "ON TIME"}
                   </div>
                 </div>
@@ -609,13 +609,13 @@ export default function MeetingMode() {
                       <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.worstSupplier || "—"}</div>
                       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
                         <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>{f.waitingCount} waiting · {f.overTimeCount} over</div>
-                        <div style={{ fontSize: 22, fontWeight: 800, color: late ? "#b91c1c" : "#0f172a", lineHeight: 1, flexShrink: 0 }}>{f.worstWaitLabel}</div>
+                        <div style={{ fontSize: 22, fontWeight: 800, color: late ? "#b91c1c" : "#15803d", lineHeight: 1, flexShrink: 0 }}>{f.worstWaitLabel}</div>
                       </div>
                     </>
                   ) : (
                     <>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: "#334155" }}>No one waiting</div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600, marginTop: 2 }}>Nothing over 4 hours</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: "#15803d" }}>No one waiting</div>
+                      <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600, marginTop: 2 }}>Nothing over 4 hours</div>
                     </>
                   )}
                 </div>
