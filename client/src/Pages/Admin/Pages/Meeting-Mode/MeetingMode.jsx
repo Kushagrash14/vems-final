@@ -77,15 +77,15 @@ function Card({ children, style, accent }) {
 
 function Kpi({ title, value, sub, icon, color, bg }) {
   return (
-    <Card style={{ justifyContent: "center", gap: 4, padding: "8px 10px", minWidth: 0 }}>
-      <div style={{ fontSize: 12, color: "#475569", fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.15 }}>{title}</div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <div style={{ width: 32, height: 32, borderRadius: 10, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-          <Icon d={icon} color={color} size={18} />
+    <Card style={{ justifyContent: "center", gap: 6, padding: "10px 12px", minWidth: 0 }}>
+      <div style={{ fontSize: 15, color: "#334155", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{title}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <div style={{ width: 38, height: 38, borderRadius: 12, background: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
+          <Icon d={icon} color={color} size={20} />
         </div>
-        <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", lineHeight: 1 }}>{value ?? 0}</div>
+        <div style={{ fontSize: 32, fontWeight: 800, color: "#0f172a", lineHeight: 1, letterSpacing: "-0.03em" }}>{value ?? 0}</div>
       </div>
-      {sub ? <div style={{ fontSize: 10, color: "#94a3b8", lineHeight: 1.1 }}>{sub}</div> : null}
+      {sub ? <div style={{ fontSize: 12, color: "#64748b", fontWeight: 600, lineHeight: 1.1 }}>{sub}</div> : null}
     </Card>
   );
 }
@@ -492,21 +492,21 @@ export default function MeetingMode() {
               gap: 8,
             }}
           >
-            <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "96px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
+            <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateRows: "112px auto minmax(0,1fr) minmax(0,1.15fr)", gap: 8 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0,1fr))", gap: 8, minWidth: 0 }}>
                 <Kpi title="Active Trips" value={k.activeVehicles} icon={ICONS.truck} color="#2563eb" bg="#dbeafe" />
                 <Kpi title="Inside Now" value={k.insideNow} sub={k.activeVehicles ? `${((k.insideNow / k.activeVehicles) * 100).toFixed(0)}% of active` : ""} icon={ICONS.plant} color="#15803d" bg="#dcfce7" />
                 <Kpi title="At Gate" value={k.outsideWaiting} icon={ICONS.wait} color="#b45309" bg="#fef3c7" />
                 <Kpi title="Over 4 Hours" value={k.overTimeTotal} sub={`${k.waitingTotal || 0} waiting`} icon={ICONS.alert} color="#b91c1c" bg="#fee2e2" />
                 <Kpi title="Suppliers" value={k.suppliers} icon={ICONS.people} color="#6d28d9" bg="#ede9fe" />
-                <Card style={{ justifyContent: "center", gap: 6, padding: "8px 10px", minWidth: 0, background: "linear-gradient(180deg,#f0f9ff 0%,#ffffff 70%)", borderColor: "#bae6fd" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 10, background: "#e0f2fe", display: "grid", placeItems: "center", flexShrink: 0 }}>
-                      <Icon d={ICONS.gps} color="#0284c7" size={18} />
+                <Card style={{ justifyContent: "center", gap: 6, padding: "10px 12px", minWidth: 0, background: "linear-gradient(180deg,#f0f9ff 0%,#ffffff 70%)", borderColor: "#bae6fd" }}>
+                  <div style={{ fontSize: 15, color: "#334155", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>GPS</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                    <div style={{ width: 38, height: 38, borderRadius: 12, background: "#e0f2fe", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                      <Icon d={ICONS.gps} color="#0284c7" size={20} />
                     </div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>GPS</div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: "#0369a1", lineHeight: 1.15 }}>Under development</div>
                   </div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: "#0369a1", lineHeight: 1.15 }}>Under development</div>
                 </Card>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, minWidth: 0 }}>
