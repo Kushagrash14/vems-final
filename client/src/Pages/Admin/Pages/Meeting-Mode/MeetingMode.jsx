@@ -353,7 +353,7 @@ export default function MeetingMode() {
     >
       <div
         style={{
-          background: "linear-gradient(105deg, #ffffff 0%, #f5f9fc 36%, #e4eef7 70%, #d5e5f4 100%)",
+          background: "linear-gradient(90deg, #f7fbfe 0%, #eef5fb 28%, #e4eff8 64%, #dceaf6 100%)",
           borderBottom: "1px solid #d5dee8",
           padding: "0 16px",
           display: "flex",
