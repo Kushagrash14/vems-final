@@ -347,7 +347,7 @@ export default function MeetingMode() {
   const factories = data?.factoryStatus || [];
   const overPlants = factories.filter((f) => f.overTimeCount > 0).slice(0, 4);
   const worst = [...factories].sort((a, b) => (b.worstWaitMs || 0) - (a.worstWaitMs || 0)).slice(0, 3);
-  const overTrucks = (data?.topWaitTrucks || []).filter((t) => t.overStandard).slice(0, 8);
+  const overTrucks = (data?.overFourHourVehicles || []).slice(0, 10);
 
   return (
     <div
@@ -520,7 +520,7 @@ export default function MeetingMode() {
             </div>
             <div style={{ minWidth: 0, minHeight: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 8 }}>
               <RankList title={`Top Customers${data?.topCustomers?.[0]?.month ? ` · ${data.topCustomers[0].month}` : ""}`} rows={data?.topCustomers} nameKey="customer" valueKey="vehicleCount" accent="#7c3aed" limit={10} />
-              <RankList title="Vehicles Waiting Over 4 Hours · Live" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" />
+              <RankList title="Vehicles Over 4 Hours · Last 7 Days" rows={overTrucks} nameKey="vehicleNumber" valueKey="waitLabel" accent="#b91c1c" limit={10} />
               <RankList title="Longest Supplier Wait" rows={data?.topWaitSuppliers} nameKey="supplier" valueKey="avgWaitLabel" accent="#0369a1" limit={10} />
               <RankList title="Top 5 Vehicles With GPS Not Installed" rows={data?.gpsNotInstalled} nameKey="vehicleNumber" valueKey="tripLabel" accent="#0284c7" limit={5} emptyText="Every vehicle has GPS installed" valueWidth={78} />
             </div>

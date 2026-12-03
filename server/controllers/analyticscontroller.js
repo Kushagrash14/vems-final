@@ -2838,7 +2838,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
       }
     : {};
 
-  const [activeTrips, waitingTrips, todayHistoryAgg, recentTrips, gpsNotInstalled] = await Promise.all([
+  const [activeTrips, waitingTrips, todayHistoryAgg, recentTrips, gpsNotInstalled, overFourHourVehicles] = await Promise.all([
     Trip.find(activeMatch)
       .select(
         "tripState location status loadStatus purpose type materials waitingSince checkedInAt arrivedAt currentFactoryId destinationFactoryId sourceFactoryId vehicleId externalSource"
@@ -2904,6 +2904,46 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
         trips: r.trips,
         tripLabel: `${r.trips} trips`,
       }));
+    })(),
+    (async () => {
+      const since = new Date(todayStart);
+      since.setDate(since.getDate() - 6);
+      const trips = await Trip.find({
+        checkedInAt: { $gte: since, $ne: null },
+        tripState: { $ne: "CANCELLED" },
+        ...historyScope,
+      })
+        .select("vehicleId tripHistory.action tripHistory.timestamp")
+        .populate("vehicleId", "vehicleNumber")
+        .lean();
+      const best = new Map();
+      for (const trip of trips) {
+        const events = (trip.tripHistory || [])
+          .filter((e) => e?.timestamp && ["checkin", "load", "unload"].includes(e.action))
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const checkin = events.find((e) => e.action === "checkin");
+        const done = events.find(
+          (e) => (e.action === "load" || e.action === "unload") && checkin && new Date(e.timestamp) >= new Date(checkin.timestamp)
+        );
+        if (!checkin || !done) continue;
+        const waitMs = new Date(done.timestamp) - new Date(checkin.timestamp);
+        if (waitMs < PLANT_STANDARD_MS || waitMs > 7 * 24 * 60 * 60 * 1000) continue;
+        const vehicleNumber = trip.vehicleId?.vehicleNumber;
+        if (!vehicleNumber) continue;
+        const prev = best.get(vehicleNumber);
+        if (!prev || waitMs > prev.waitMs) {
+          best.set(vehicleNumber, {
+            vehicleNumber,
+            waitMs,
+            waitLabel: formatWaitDuration(waitMs),
+            overStandard: true,
+          });
+        }
+      }
+      return [...best.values()]
+        .sort((a, b) => b.waitMs - a.waitMs)
+        .slice(0, 10)
+        .map((row, index) => ({ rank: index + 1, ...row }));
     })(),
   ]);
 
@@ -3210,6 +3250,7 @@ export const getMeetingModeSummary = asyncHandler(async (req, res) => {
     monthlyGateWait,
     monthlyPlantWait,
     topWaitTrucks,
+    overFourHourVehicles,
     topWaitSuppliers,
     gpsNotInstalled,
     topCustomers,
