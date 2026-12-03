@@ -1241,8 +1241,7 @@ export const checkoutAndExitVehicle = asyncHandler( async (req, res) => {
         throw new AppError("Trip already closed", 400);
       }
 
-      if (trip.location !== "inside_factory") {
-        throw new AppError("Vehicle must be inside factory to checkout", 400);
+            if (trip.location !== "inside_factory") {
       }
 
       const now = new Date();
