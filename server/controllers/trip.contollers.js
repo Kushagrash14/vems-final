@@ -4664,6 +4664,10 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
 
   if (search.trim()) {
     const regex = new RegExp(search.trim(), "i");
+    const [matchedVehicles, matchedDrivers] = await Promise.all([
+      Vehicle.find({ vehicleNumber: regex }).select("_id").lean(),
+      Driver.find({ name: regex }).select("_id").lean(),
+    ]);
     const searchOr = [
       { vehicleNumber: regex },
       { driverName: regex },
@@ -4672,6 +4676,8 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
       { customer: regex },
       { transporter: regex },
       { material: regex },
+      ...(matchedVehicles.length ? [{ vehicleId: { $in: matchedVehicles.map((v) => v._id) } }] : []),
+      ...(matchedDrivers.length ? [{ driverId: { $in: matchedDrivers.map((d) => d._id) } }] : []),
     ];
     if (query.$or) {
       query.$and = [{ $or: query.$or }, { $or: searchOr }];
