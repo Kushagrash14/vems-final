@@ -1241,7 +1241,7 @@ export const checkoutAndExitVehicle = asyncHandler( async (req, res) => {
         throw new AppError("Trip already closed", 400);
       }
 
-                if (trip.location !== "inside_factory" && !(trip.type === "external_delivery" && trip.location === "enroute")) {
+      if (trip.location !== "inside_factory") {
         throw new AppError("Vehicle must be inside factory to checkout", 400);
       }
 
@@ -4618,3 +4618,171 @@ export const getDownloadTrips = async (req, res) => {
     });
   }
 };
+
+
+// ======================== SYSTEM ADMIN: ALL TRIPS (SEARCH, FILTER, EDIT, DELETE) ========================
+const requireSystemAdmin = (user) => {
+  if (!user?.isSystemAdmin) {
+    throw new AppError("Access denied. System Admin only.", 403);
+  }
+};
+
+export const getAdminAllTrips = asyncHandler(async (req, res) => {
+  requireSystemAdmin(req.user);
+
+  const {
+    page = 1,
+    limit = 20,
+    search = "",
+    tripState = "",
+    type = "",
+    factoryId = "",
+    materialType = "",
+    purpose = "",
+  } = req.query;
+
+  const query = {};
+  if (tripState) query.tripState = tripState;
+  if (type === "intra_plant") {
+    query.isIntraPlant = true;
+  } else if (type) {
+    query.type = type;
+    query.isIntraPlant = { $ne: true };
+  }
+  if (materialType) query.materialType = materialType;
+  if (purpose) query.purpose = purpose;
+  if (factoryId) {
+    query.$or = [
+      { sourceFactoryId: factoryId },
+      { destinationFactoryId: factoryId },
+      { currentFactoryId: factoryId },
+    ];
+  }
+
+  if (search.trim()) {
+    const regex = new RegExp(search.trim(), "i");
+    const searchOr = [
+      { vehicleNumber: regex },
+      { driverName: regex },
+      { invoiceNo: regex },
+      { supplier: regex },
+      { customer: regex },
+      { transporter: regex },
+      { material: regex },
+    ];
+    if (query.$or) {
+      query.$and = [{ $or: query.$or }, { $or: searchOr }];
+      delete query.$or;
+    } else {
+      query.$or = searchOr;
+    }
+  }
+
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+  const skip = (pageNum - 1) * limitNum;
+
+  const [trips, total] = await Promise.all([
+    Trip.find(query)
+      .populate("sourceFactoryId", "name code")
+      .populate("destinationFactoryId", "name code")
+      .populate("currentFactoryId", "name code")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum)
+      .lean(),
+    Trip.countDocuments(query),
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    trips,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(total / limitNum),
+    },
+  });
+});
+
+export const adminUpdateTrip = asyncHandler(async (req, res) => {
+  requireSystemAdmin(req.user);
+
+  const { tripId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(tripId)) {
+    throw new AppError("Invalid trip ID", 400);
+  }
+
+  const allowedFields = [
+    "vehicleNumber",
+    "vehicleType",
+    "transporter",
+    "driverName",
+    "driverContact",
+    "purpose",
+    "materialType",
+    "material",
+    "quantity",
+    "supplier",
+    "customer",
+    "invoiceNo",
+    "invoiceAmount",
+    "destination",
+    "tripState",
+    "status",
+    "location",
+    "loadStatus",
+    "reason",
+  ];
+
+  const updates = {};
+  for (const field of allowedFields) {
+    if (req.body[field] !== undefined) {
+      updates[field] = req.body[field];
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new AppError("No valid fields provided for update", 400);
+  }
+
+  const updatedTrip = await Trip.findByIdAndUpdate(
+    tripId,
+    { $set: updates },
+    { new: true }
+  )
+    .populate("sourceFactoryId", "name code")
+    .populate("destinationFactoryId", "name code")
+    .populate("currentFactoryId", "name code");
+
+  if (!updatedTrip) {
+    throw new AppError("Trip not found", 404);
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Trip updated successfully by System Admin",
+    trip: updatedTrip,
+  });
+});
+
+export const adminDeleteTrip = asyncHandler(async (req, res) => {
+  requireSystemAdmin(req.user);
+
+  const { tripId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(tripId)) {
+    throw new AppError("Invalid trip ID", 400);
+  }
+
+  const deleted = await Trip.findByIdAndDelete(tripId);
+  if (!deleted) {
+    throw new AppError("Trip not found", 404);
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Trip deleted successfully",
+    tripId,
+  });
+});
