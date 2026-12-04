@@ -49,6 +49,9 @@ export default function ManageTrips() {
   const [typeFilter, setTypeFilter] = useState("");
   const [materialTypeFilter, setMaterialTypeFilter] = useState("");
   const [purposeFilter, setPurposeFilter] = useState("");
+  const [plantFilter, setPlantFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [factories, setFactories] = useState([]);
 
   // Edit Modal
   const [editingTrip, setEditingTrip] = useState(null);
@@ -65,6 +68,8 @@ export default function ManageTrips() {
         if (typeFilter) params.type = typeFilter;
         if (materialTypeFilter) params.materialType = materialTypeFilter;
         if (purposeFilter) params.purpose = purposeFilter;
+        if (plantFilter) params.factoryId = plantFilter;
+        if (locationFilter) params.location = locationFilter;
 
         const { data } = await api.get("/admin/trips", { params });
         if (data?.success) {
@@ -81,8 +86,17 @@ export default function ManageTrips() {
         setLoading(false);
       }
     },
-    [appliedSearch, tripStateFilter, typeFilter, materialTypeFilter, purposeFilter]
+    [appliedSearch, tripStateFilter, typeFilter, materialTypeFilter, purposeFilter, plantFilter, locationFilter]
   );
+
+  useEffect(() => {
+    api.get("/factories")
+      .then(({ data }) => {
+        const list = data?.factories || data?.data || (Array.isArray(data) ? data : []);
+        setFactories(list.map((f) => ({ value: f._id, label: f.name })));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetchTrips(1, pagination.pageSize);
@@ -99,6 +113,8 @@ export default function ManageTrips() {
     setTypeFilter("");
     setMaterialTypeFilter("");
     setPurposeFilter("");
+    setPlantFilter("");
+    setLocationFilter("");
   };
 
   const openEditModal = (record) => {
@@ -350,6 +366,32 @@ export default function ManageTrips() {
               options={[
                 { value: "Pickup", label: "Pickup" },
                 { value: "Delivery", label: "Delivery" },
+              ]}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Select
+              placeholder="Plant / Factory"
+              value={plantFilter || undefined}
+              onChange={(v) => setPlantFilter(v || "")}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={factories}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={3}>
+            <Select
+              placeholder="Location"
+              value={locationFilter || undefined}
+              onChange={(v) => setLocationFilter(v || "")}
+              allowClear
+              style={{ width: "100%" }}
+              options={[
+                { value: "inside_factory", label: "Inside Factory" },
+                { value: "enroute", label: "Enroute" },
+                { value: "outside_factory", label: "Outside Factory" },
               ]}
             />
           </Col>
