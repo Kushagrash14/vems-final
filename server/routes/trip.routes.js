@@ -1,13 +1,18 @@
-import {externalVehicleRegister, getVehicleTrips, getActiveTrip, getTripHistory, getFactoryTrips, getIncomingTrips, createTrip, unloadTrip } from "../controllers/trip.contollers.js";
+import { externalVehicleRegister, getVehicleTrips, getActiveTrip, getTripHistory, getFactoryTrips, getIncomingTrips, createTrip, unloadTrip } from "../controllers/trip.contollers.js";
 import express from "express";
-import {isAuthenticated} from "../middleware/isAuth/isAuthenticated.js";
-import {internalVehicleRegister, checkinVehicle, checkoutVehicle, checkoutAndExitVehicle, markArrived, 
-    completeTrip, markInternalTransferComplete, markLoadCompleteAtDestination , cancelTrip, getClosedTrips,
+import { isAuthenticated } from "../middleware/isAuth/isAuthenticated.js";
+import {
+    internalVehicleRegister, checkinVehicle, checkoutVehicle, checkoutAndExitVehicle, markArrived,
+    completeTrip, markInternalTransferComplete, markLoadCompleteAtDestination, cancelTrip, getClosedTrips,
     changeRoute, getVehicleLiveStatus, getLiveVehicleTrips, closedAndCancelledTrips, loadMaterialAndNewtrip,
     updateVehicleTrip, getVehiclesLength, getDownloadTrips,
 
     // INTRA PLANT MOVEMENT CONTROLLERS
     dispatchVehicle,
+    // SYSTEM ADMIN CONTROLLERS
+    getAdminAllTrips,
+    adminUpdateTrip,
+    adminDeleteTrip,
 } from "../controllers/trip.contollers.js";
 const router = express.Router();
 
@@ -55,5 +60,10 @@ router.get("/vehicle/live-status/:vehicleNumber", getVehicleLiveStatus);
 
 //  ----------- Download the Trips ---------------
 router.get("/trip/download", getDownloadTrips);
+
+// ----------- System Admin: All Trips Management -----------
+router.get("/admin/trips", getAdminAllTrips);
+router.patch("/admin/trips/:tripId", adminUpdateTrip);
+router.delete("/admin/trips/:tripId", adminDeleteTrip);
 
 export default router;
