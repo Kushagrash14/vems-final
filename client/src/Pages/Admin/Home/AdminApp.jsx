@@ -7,6 +7,7 @@ import ManageBlock from "../Pages/Manage-Factories/ManageBlock";
 
 import AdminLayout from "../../../components/Layouts/Layouts";
 import ManageVehicles from "../Pages/Manage-Vehicles/ManageVehicles";
+import ManageTrips from "../Pages/Manage-Trips/ManageTrips";
 import Settings from "../Pages/Settings/Settings";
 import TripFinderPage from "../components/Cards/TripFinderPage.jsx";
 import VehiclePerformanceTable from "../components/Cards/VehiclePerformanceTable";
@@ -71,6 +72,7 @@ function PageContent({ page, ...props }) {
   if (page === "site")            return isSystemAdmin? <ManageSite activePage="site" /> : <PageUnavailable label="Access Denied" />;
   if (page === "block")            return isSystemAdmin ? <ManageBlock activePage="block" /> : <PageUnavailable label="Access Denied" />;
   if (page === "vehicles")        return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <ManageVehicles />;
+  if (page === "manageTrips")     return isSystemAdmin ? <ManageTrips /> : <PageUnavailable label="Access Denied" />;
   if (page === "settings")        return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <Settings activePage="settings" />;
   return <AdminDashboard />;
 }
