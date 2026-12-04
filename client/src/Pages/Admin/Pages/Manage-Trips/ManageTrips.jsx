@@ -158,11 +158,10 @@ export default function ManageTrips() {
   const columns = [
     {
       title: "Vehicle No.",
-      dataIndex: "vehicleNumber",
       key: "vehicleNumber",
       fixed: "left",
       width: 130,
-      render: (val) => <Text strong>{val}</Text>,
+      render: (_, r) => <Text strong>{r.vehicleNumber || r.vehicleId?.vehicleNumber || "-"}</Text>,
     },
     {
       title: "Type",
@@ -215,8 +214,12 @@ export default function ManageTrips() {
       width: 140,
       render: (_, r) => (
         <div>
-          <div>{r.driverName || "-"}</div>
-          {r.driverContact && <Text type="secondary" style={{ fontSize: 12 }}>{r.driverContact}</Text>}
+          <div>{r.driverName || r.driverId?.name || "-"}</div>
+          {(r.driverContact || r.driverId?.phone) && (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {r.driverContact || r.driverId?.phone}
+            </Text>
+          )}
         </div>
       ),
     },
