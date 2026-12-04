@@ -207,12 +207,17 @@ export default function ManageTrips() {
       title: "Material",
       key: "material",
       width: 150,
-      render: (_, r) => (
-        <div>
-          <div>{r.materialType || "-"}</div>
-          {r.material && <Text type="secondary" style={{ fontSize: 12 }}>{r.material}</Text>}
-        </div>
-      ),
+      render: (_, r) => {
+        const mat = r.materials?.[0];
+        const mType = r.materialType || mat?.name || "-";
+        const mDesc = r.material || mat?.material || "";
+        return (
+          <div>
+            <div>{mType}</div>
+            {mDesc && <Text type="secondary" style={{ fontSize: 12 }}>{mDesc}</Text>}
+          </div>
+        );
+      },
     },
     {
       title: "Source → Destination",
@@ -228,23 +233,26 @@ export default function ManageTrips() {
       title: "Driver",
       key: "driver",
       width: 140,
-      render: (_, r) => (
-        <div>
-          <div>{r.driverName || r.driverId?.name || "-"}</div>
-          {(r.driverContact || r.driverId?.phone) && (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {r.driverContact || r.driverId?.phone}
-            </Text>
-          )}
-        </div>
-      ),
+      render: (_, r) => {
+        const dName = r.driverName || r.driverId?.driverName || r.driverId?.name || "-";
+        const dPhone = r.driverContact || r.driverId?.driverContact || r.driverId?.phone || "";
+        return (
+          <div>
+            <div>{dName}</div>
+            {dPhone && (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {dPhone}
+              </Text>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Invoice No.",
-      dataIndex: "invoiceNo",
       key: "invoiceNo",
       width: 130,
-      render: (v) => v || "-",
+      render: (_, r) => r.invoiceNo || r.materials?.[0]?.invoiceNo || "-",
     },
     {
       title: "Created",
