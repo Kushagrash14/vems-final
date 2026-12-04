@@ -4640,6 +4640,7 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
     factoryId = "",
     materialType = "",
     purpose = "",
+    location = "",
   } = req.query;
 
   const query = {};
@@ -4652,6 +4653,7 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
   }
   if (materialType) query.materialType = materialType;
   if (purpose) query.purpose = purpose;
+  if (location) query.location = location;
   if (factoryId) {
     query.$or = [
       { sourceFactoryId: factoryId },
