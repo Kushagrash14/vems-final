@@ -4697,7 +4697,7 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
       .populate("destinationFactoryId", "name code")
       .populate("currentFactoryId", "name code")
       .populate("vehicleId", "vehicleNumber transporterName typeOfVehicle")
-      .populate("driverId", "name phone")
+      .populate("driverId", "driverName driverContact")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum)
