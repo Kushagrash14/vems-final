@@ -21,7 +21,7 @@ import {
   DeleteOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
-import api from "../../../../../services/API/Api";
+import api from "../../../../../services/API/Api/api";
 
 const { Title, Text } = Typography;
 
