@@ -4621,14 +4621,15 @@ export const getDownloadTrips = async (req, res) => {
 
 
 // ======================== SYSTEM ADMIN: ALL TRIPS (SEARCH, FILTER, EDIT, DELETE) ========================
-const requireSystemAdmin = (user) => {
+const requireSystemAdmin = async (req) => {
+  const user = req.user || (req.userId ? await User.findById(req.userId).lean() : null);
   if (!user?.isSystemAdmin) {
     throw new AppError("Access denied. System Admin only.", 403);
   }
 };
 
 export const getAdminAllTrips = asyncHandler(async (req, res) => {
-  requireSystemAdmin(req.user);
+  await requireSystemAdmin(req);
 
   const {
     page = 1,
@@ -4707,7 +4708,7 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
 });
 
 export const adminUpdateTrip = asyncHandler(async (req, res) => {
-  requireSystemAdmin(req.user);
+  await requireSystemAdmin(req);
 
   const { tripId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(tripId)) {
@@ -4768,7 +4769,7 @@ export const adminUpdateTrip = asyncHandler(async (req, res) => {
 });
 
 export const adminDeleteTrip = asyncHandler(async (req, res) => {
-  requireSystemAdmin(req.user);
+  await requireSystemAdmin(req);
 
   const { tripId } = req.params;
   if (!mongoose.Types.ObjectId.isValid(tripId)) {
