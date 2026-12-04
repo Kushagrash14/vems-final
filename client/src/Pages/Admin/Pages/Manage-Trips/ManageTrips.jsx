@@ -1,0 +1,515 @@
+import { useState, useEffect, useCallback } from "react";
+import {
+  Table,
+  Input,
+  Select,
+  Button,
+  Modal,
+  Form,
+  Popconfirm,
+  Tag,
+  Space,
+  message,
+  Row,
+  Col,
+  Card,
+  Typography,
+} from "antd";
+import {
+  SearchOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import api from "../../../../../services/API/Api";
+
+const { Title, Text } = Typography;
+
+const TRIP_STATE_COLORS = {
+  ACTIVE: "blue",
+  COMPLETED: "cyan",
+  CLOSED: "green",
+  CANCELLED: "red",
+};
+
+const TYPE_LABELS = {
+  external_delivery: "External",
+  internal_transfer: "Internal",
+};
+
+export default function ManageTrips() {
+  const [trips, setTrips] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
+
+  // Search & Filters
+  const [searchText, setSearchText] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [tripStateFilter, setTripStateFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [materialTypeFilter, setMaterialTypeFilter] = useState("");
+  const [purposeFilter, setPurposeFilter] = useState("");
+
+  // Edit Modal
+  const [editingTrip, setEditingTrip] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [form] = Form.useForm();
+
+  const fetchTrips = useCallback(
+    async (page = 1, pageSize = 20) => {
+      setLoading(true);
+      try {
+        const params = { page, limit: pageSize };
+        if (appliedSearch) params.search = appliedSearch;
+        if (tripStateFilter) params.tripState = tripStateFilter;
+        if (typeFilter) params.type = typeFilter;
+        if (materialTypeFilter) params.materialType = materialTypeFilter;
+        if (purposeFilter) params.purpose = purposeFilter;
+
+        const { data } = await api.get("/admin/trips", { params });
+        if (data?.success) {
+          setTrips(data.trips || []);
+          setPagination({
+            current: data.pagination?.page || page,
+            pageSize: data.pagination?.limit || pageSize,
+            total: data.pagination?.total || 0,
+          });
+        }
+      } catch (err) {
+        message.error(err?.response?.data?.message || "Failed to fetch trips");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [appliedSearch, tripStateFilter, typeFilter, materialTypeFilter, purposeFilter]
+  );
+
+  useEffect(() => {
+    fetchTrips(1, pagination.pageSize);
+  }, [fetchTrips]);
+
+  const handleSearch = () => {
+    setAppliedSearch(searchText.trim());
+  };
+
+  const handleResetFilters = () => {
+    setSearchText("");
+    setAppliedSearch("");
+    setTripStateFilter("");
+    setTypeFilter("");
+    setMaterialTypeFilter("");
+    setPurposeFilter("");
+  };
+
+  const openEditModal = (record) => {
+    setEditingTrip(record);
+    form.setFieldsValue({
+      vehicleNumber: record.vehicleNumber || "",
+      vehicleType: record.vehicleType || "",
+      transporter: record.transporter || "",
+      driverName: record.driverName || "",
+      driverContact: record.driverContact || "",
+      purpose: record.purpose || "",
+      materialType: record.materialType || "",
+      material: record.material || "",
+      quantity: record.quantity ?? "",
+      supplier: record.supplier || "",
+      customer: record.customer || "",
+      invoiceNo: record.invoiceNo || "",
+      invoiceAmount: record.invoiceAmount ?? "",
+      destination: record.destination || "",
+      tripState: record.tripState || "",
+      status: record.status || "",
+      location: record.location || "",
+      loadStatus: record.loadStatus || "",
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    try {
+      const values = await form.validateFields();
+      setSaving(true);
+      const { data } = await api.patch(`/admin/trips/${editingTrip._id}`, values);
+      if (data?.success) {
+        message.success("Trip updated successfully");
+        setEditingTrip(null);
+        fetchTrips(pagination.current, pagination.pageSize);
+      }
+    } catch (err) {
+      if (err?.errorFields) return;
+      message.error(err?.response?.data?.message || "Failed to update trip");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (tripId) => {
+    try {
+      const { data } = await api.delete(`/admin/trips/${tripId}`);
+      if (data?.success) {
+        message.success("Trip deleted successfully");
+        fetchTrips(pagination.current, pagination.pageSize);
+      }
+    } catch (err) {
+      message.error(err?.response?.data?.message || "Failed to delete trip");
+    }
+  };
+
+  const columns = [
+    {
+      title: "Vehicle No.",
+      dataIndex: "vehicleNumber",
+      key: "vehicleNumber",
+      fixed: "left",
+      width: 130,
+      render: (val) => <Text strong>{val}</Text>,
+    },
+    {
+      title: "Type",
+      key: "type",
+      width: 110,
+      render: (_, r) =>
+        r.isIntraPlant ? (
+          <Tag color="purple">Intra-Plant</Tag>
+        ) : (
+          <Tag color="geekblue">{TYPE_LABELS[r.type] || r.type}</Tag>
+        ),
+    },
+    {
+      title: "State",
+      dataIndex: "tripState",
+      key: "tripState",
+      width: 110,
+      render: (val) => <Tag color={TRIP_STATE_COLORS[val] || "default"}>{val}</Tag>,
+    },
+    {
+      title: "Purpose",
+      dataIndex: "purpose",
+      key: "purpose",
+      width: 95,
+    },
+    {
+      title: "Material",
+      key: "material",
+      width: 150,
+      render: (_, r) => (
+        <div>
+          <div>{r.materialType || "-"}</div>
+          {r.material && <Text type="secondary" style={{ fontSize: 12 }}>{r.material}</Text>}
+        </div>
+      ),
+    },
+    {
+      title: "Source → Destination",
+      key: "route",
+      width: 220,
+      render: (_, r) => {
+        const src = r.sourceFactoryId?.name || "-";
+        const dst = r.destinationFactoryId?.name || r.destination || "-";
+        return `${src} → ${dst}`;
+      },
+    },
+    {
+      title: "Driver",
+      key: "driver",
+      width: 140,
+      render: (_, r) => (
+        <div>
+          <div>{r.driverName || "-"}</div>
+          {r.driverContact && <Text type="secondary" style={{ fontSize: 12 }}>{r.driverContact}</Text>}
+        </div>
+      ),
+    },
+    {
+      title: "Invoice No.",
+      dataIndex: "invoiceNo",
+      key: "invoiceNo",
+      width: 130,
+      render: (v) => v || "-",
+    },
+    {
+      title: "Created",
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 150,
+      render: (v) => (v ? new Date(v).toLocaleString("en-IN") : "-"),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      fixed: "right",
+      width: 130,
+      render: (_, record) => (
+        <Space size="small">
+          <Button
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openEditModal(record)}
+          />
+          <Popconfirm
+            title="Delete this trip?"
+            description="This action cannot be undone."
+            onConfirm={() => handleDelete(record._id)}
+            okText="Delete"
+            okButtonProps={{ danger: true }}
+          >
+            <Button size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div style={{ padding: "8px 0" }}>
+      <Card style={{ marginBottom: 16 }}>
+        <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
+          <Col>
+            <Title level={4} style={{ margin: 0 }}>
+              System Admin — All Trips Management
+            </Title>
+            <Text type="secondary">
+              Search, filter, edit, or delete any trip entry across all factories
+            </Text>
+          </Col>
+          <Col>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={() => fetchTrips(pagination.current, pagination.pageSize)}
+            >
+              Refresh
+            </Button>
+          </Col>
+        </Row>
+
+        <Row gutter={[10, 10]} align="middle">
+          <Col xs={24} sm={10} md={7}>
+            <Input
+              placeholder="Search vehicle, driver, invoice, supplier, customer..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onPressEnter={handleSearch}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={6} md={3}>
+            <Select
+              placeholder="Trip State"
+              value={tripStateFilter || undefined}
+              onChange={(v) => setTripStateFilter(v || "")}
+              allowClear
+              style={{ width: "100%" }}
+              options={[
+                { value: "ACTIVE", label: "ACTIVE" },
+                { value: "COMPLETED", label: "COMPLETED" },
+                { value: "CLOSED", label: "CLOSED" },
+                { value: "CANCELLED", label: "CANCELLED" },
+              ]}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={3}>
+            <Select
+              placeholder="Trip Type"
+              value={typeFilter || undefined}
+              onChange={(v) => setTypeFilter(v || "")}
+              allowClear
+              style={{ width: "100%" }}
+              options={[
+                { value: "external_delivery", label: "External" },
+                { value: "internal_transfer", label: "Internal" },
+                { value: "intra_plant", label: "Intra-Plant" },
+              ]}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={3}>
+            <Select
+              placeholder="Material"
+              value={materialTypeFilter || undefined}
+              onChange={(v) => setMaterialTypeFilter(v || "")}
+              allowClear
+              style={{ width: "100%" }}
+              options={[
+                { value: "RM", label: "RM" },
+                { value: "FG", label: "FG" },
+                { value: "Scrap", label: "Scrap" },
+                { value: "NewMachines", label: "New Machines" },
+                { value: "Others", label: "Others" },
+              ]}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={3}>
+            <Select
+              placeholder="Purpose"
+              value={purposeFilter || undefined}
+              onChange={(v) => setPurposeFilter(v || "")}
+              allowClear
+              style={{ width: "100%" }}
+              options={[
+                { value: "Pickup", label: "Pickup" },
+                { value: "Delivery", label: "Delivery" },
+              ]}
+            />
+          </Col>
+          <Col xs={24} md={5}>
+            <Space>
+              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+                Search
+              </Button>
+              <Button onClick={handleResetFilters}>Reset</Button>
+            </Space>
+          </Col>
+        </Row>
+      </Card>
+
+      <Card>
+        <Table
+          rowKey="_id"
+          columns={columns}
+          dataSource={trips}
+          loading={loading}
+          scroll={{ x: 1300 }}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (t) => `Total ${t} trips`,
+            onChange: (page, pageSize) => fetchTrips(page, pageSize),
+          }}
+        />
+      </Card>
+
+      <Modal
+        title={`Edit Trip — ${editingTrip?.vehicleNumber || ""}`}
+        open={!!editingTrip}
+        onCancel={() => setEditingTrip(null)}
+        onOk={handleSaveEdit}
+        confirmLoading={saving}
+        okText="Save Changes"
+        width={720}
+      >
+        <Form form={form} layout="vertical">
+          <Row gutter={12}>
+            <Col xs={24} sm={8}>
+              <Form.Item name="vehicleNumber" label="Vehicle Number" rules={[{ required: true }]}>
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="vehicleType" label="Vehicle Type">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="transporter" label="Transporter">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="driverName" label="Driver Name">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="driverContact" label="Driver Contact">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="purpose" label="Purpose">
+                <Select
+                  options={[
+                    { value: "Pickup", label: "Pickup" },
+                    { value: "Delivery", label: "Delivery" },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="materialType" label="Material Type">
+                <Select
+                  options={[
+                    { value: "RM", label: "RM" },
+                    { value: "FG", label: "FG" },
+                    { value: "Scrap", label: "Scrap" },
+                    { value: "NewMachines", label: "NewMachines" },
+                    { value: "Others", label: "Others" },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="quantity" label="Quantity">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="material" label="Material Description">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="destination" label="Destination">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="supplier" label="Supplier">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="customer" label="Customer">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="invoiceNo" label="Invoice No.">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="invoiceAmount" label="Invoice Amount">
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="tripState" label="Trip State">
+                <Select
+                  options={[
+                    { value: "ACTIVE", label: "ACTIVE" },
+                    { value: "COMPLETED", label: "COMPLETED" },
+                    { value: "CLOSED", label: "CLOSED" },
+                    { value: "CANCELLED", label: "CANCELLED" },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="location" label="Location">
+                <Select
+                  options={[
+                    { value: "outside_factory", label: "outside_factory" },
+                    { value: "inside_factory", label: "inside_factory" },
+                    { value: "enroute", label: "enroute" },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="loadStatus" label="Load Status">
+                <Select
+                  options={[
+                    { value: "pending", label: "pending" },
+                    { value: "loaded", label: "loaded" },
+                    { value: "unloaded", label: "unloaded" },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </Modal>
+    </div>
+  );
+}
