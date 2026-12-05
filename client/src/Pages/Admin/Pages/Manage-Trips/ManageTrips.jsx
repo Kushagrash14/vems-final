@@ -14,6 +14,7 @@ import {
   Col,
   Card,
   Typography,
+  DatePicker,
 } from "antd";
 import {
   SearchOutlined,
@@ -22,9 +23,11 @@ import {
   ReloadOutlined,
   DownloadOutlined,
 } from "@ant-design/icons";
+import dayjs from "dayjs";
 import api from "../../../../../services/API/Api/api";
 
 const { Title, Text } = Typography;
+const { RangePicker } = DatePicker;
 
 const TRIP_STATE_COLORS = {
   ACTIVE: "blue",
@@ -58,6 +61,16 @@ export default function ManageTrips() {
   const [editingTrip, setEditingTrip] = useState(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportPlant, setExportPlant] = useState("");
+  const [exportType, setExportType] = useState("");
+  const [exportCustomer, setExportCustomer] = useState("all");
+  const [exportRange, setExportRange] = useState(() => [
+    dayjs().startOf("month"),
+    dayjs().endOf("month"),
+  ]);
+  const [customerOptions, setCustomerOptions] = useState([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
   const [form] = Form.useForm();
 
   const buildFilterParams = () => {
@@ -72,16 +85,67 @@ export default function ManageTrips() {
     return params;
   };
 
+  const openExportModal = () => {
+    setExportPlant(plantFilter || "");
+    setExportType(typeFilter || "");
+    setExportCustomer("all");
+    setExportOpen(true);
+  };
+
+  const loadExportCustomers = useCallback(async () => {
+    setCustomersLoading(true);
+    try {
+      const params = {};
+      if (exportPlant) params.factoryId = exportPlant;
+      if (exportType) params.type = exportType;
+      if (exportRange?.[0]) params.from = exportRange[0].startOf("day").format("YYYY-MM-DD");
+      if (exportRange?.[1]) params.to = exportRange[1].endOf("day").format("YYYY-MM-DD");
+      const { data } = await api.get("/admin/trips/customers", { params });
+      setCustomerOptions(
+        (data?.customers || []).map((c) => ({
+          value: c.name,
+          label: `${c.name} (${c.trips})`,
+        }))
+      );
+    } catch {
+      setCustomerOptions([]);
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, [exportPlant, exportType, exportRange]);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    loadExportCustomers();
+  }, [exportOpen, loadExportCustomers]);
+
   const handleExportExcel = async () => {
+    if (!exportPlant) {
+      message.warning("Pehle plant select karo");
+      return;
+    }
     setExporting(true);
     try {
+      const params = {
+        factoryId: exportPlant,
+      };
+      if (exportType) params.type = exportType;
+      if (exportCustomer && exportCustomer !== "all") params.customer = exportCustomer;
+      if (exportRange?.[0]) params.from = exportRange[0].startOf("day").format("YYYY-MM-DD");
+      if (exportRange?.[1]) params.to = exportRange[1].endOf("day").format("YYYY-MM-DD");
+
       const res = await api.get("/admin/trips/export", {
-        params: buildFilterParams(),
+        params,
         responseType: "blob",
       });
       const disposition = res.headers?.["content-disposition"] || "";
       const match = /filename="?([^"]+)"?/i.exec(disposition);
-      const filename = match?.[1] || `manage-trips-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const plantName = factories.find((f) => f.value === exportPlant)?.label || "plant";
+      const safePlant = String(plantName).replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const safeCust = exportCustomer === "all" ? "all-customers" : String(exportCustomer).replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const filename =
+        match?.[1] ||
+        `${safePlant}-${safeCust}-${exportRange?.[0]?.format("YYYY-MM") || "trips"}.xlsx`;
       const blob = new Blob([res.data], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
@@ -91,7 +155,8 @@ export default function ManageTrips() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      message.success("Excel downloaded");
+      message.success("Detailed Excel downloaded");
+      setExportOpen(false);
     } catch (err) {
       let msg = "Export failed";
       const data = err?.response?.data;
@@ -350,8 +415,7 @@ export default function ManageTrips() {
               <Button
                 type="primary"
                 icon={<DownloadOutlined />}
-                loading={exporting}
-                onClick={handleExportExcel}
+                onClick={openExportModal}
               >
                 Export Excel
               </Button>
@@ -487,6 +551,76 @@ export default function ManageTrips() {
           }}
         />
       </Card>
+
+      <Modal
+        title="Export Detailed Excel"
+        open={exportOpen}
+        onCancel={() => setExportOpen(false)}
+        onOk={handleExportExcel}
+        confirmLoading={exporting}
+        okText="Download Excel"
+        okButtonProps={{ icon: <DownloadOutlined /> }}
+        width={560}
+        destroyOnClose
+      >
+        <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
+          Plant, trip type, customer aur date select karo. Excel mein detailed trip rows aayengi.
+        </Text>
+        <Row gutter={[12, 12]}>
+          <Col span={24}>
+            <div style={{ marginBottom: 6, fontWeight: 600 }}>Plant / Factory</div>
+            <Select
+              placeholder="Select plant"
+              value={exportPlant || undefined}
+              onChange={(v) => { setExportPlant(v || ""); setExportCustomer("all"); }}
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              options={factories}
+            />
+          </Col>
+          <Col span={24}>
+            <div style={{ marginBottom: 6, fontWeight: 600 }}>Trip Type</div>
+            <Select
+              allowClear
+              placeholder="All types"
+              value={exportType || undefined}
+              onChange={(v) => { setExportType(v || ""); setExportCustomer("all"); }}
+              style={{ width: "100%" }}
+              options={[
+                { value: "external_delivery", label: "External" },
+                { value: "internal_transfer", label: "Internal" },
+                { value: "intra_plant", label: "Intra-Plant" },
+              ]}
+            />
+          </Col>
+          <Col span={24}>
+            <div style={{ marginBottom: 6, fontWeight: 600 }}>Customer</div>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              loading={customersLoading}
+              value={exportCustomer}
+              onChange={(v) => setExportCustomer(v || "all")}
+              style={{ width: "100%" }}
+              options={[
+                { value: "all", label: "All Customers" },
+                ...customerOptions,
+              ]}
+              placeholder="All Customers / LG / Shivtara..."
+            />
+          </Col>
+          <Col span={24}>
+            <div style={{ marginBottom: 6, fontWeight: 600 }}>Date Range</div>
+            <RangePicker
+              value={exportRange}
+              onChange={(v) => setExportRange(v)}
+              style={{ width: "100%" }}
+              allowClear={false}
+            />
+          </Col>
+        </Row>
+      </Modal>
 
       <Modal
         title={`Edit Trip — ${editingTrip?.vehicleNumber || editingTrip?.vehicleId?.vehicleNumber || ""}`}

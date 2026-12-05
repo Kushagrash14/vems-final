@@ -4628,6 +4628,13 @@ const requireSystemAdmin = async (req) => {
   }
 };
 
+function andQuery(query, clause) {
+  if (!clause || !Object.keys(clause).length) return query;
+  if (!query.$and) query.$and = [];
+  query.$and.push(clause);
+  return query;
+}
+
 async function buildAdminTripQuery(reqQuery = {}) {
   const {
     search = "",
@@ -4637,6 +4644,9 @@ async function buildAdminTripQuery(reqQuery = {}) {
     materialType = "",
     purpose = "",
     location = "",
+    customer = "",
+    from = "",
+    to = "",
   } = reqQuery;
 
   const query = {};
@@ -4647,15 +4657,52 @@ async function buildAdminTripQuery(reqQuery = {}) {
     query.type = type;
     query.isIntraPlant = { $ne: true };
   }
-  if (materialType) query.materialType = materialType;
+  if (materialType) {
+    andQuery(query, {
+      $or: [
+        { "materials.name": materialType },
+        { materialType },
+      ],
+    });
+  }
   if (purpose) query.purpose = purpose;
   if (location) query.location = location;
   if (factoryId) {
-    query.$or = [
-      { sourceFactoryId: factoryId },
-      { destinationFactoryId: factoryId },
-      { currentFactoryId: factoryId },
-    ];
+    andQuery(query, {
+      $or: [
+        { sourceFactoryId: factoryId },
+        { destinationFactoryId: factoryId },
+        { currentFactoryId: factoryId },
+      ],
+    });
+  }
+
+  const customerName = String(customer || "").trim();
+  if (customerName && customerName.toLowerCase() !== "all") {
+    const custRegex = new RegExp(`^${customerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+    andQuery(query, {
+      $or: [
+        { "materials.customer": custRegex },
+        { externalDestination: custRegex },
+        { customer: custRegex },
+      ],
+    });
+  }
+
+  if (from || to) {
+    const startedAt = {};
+    if (from) {
+      const d = new Date(from);
+      if (!Number.isNaN(d.getTime())) startedAt.$gte = d;
+    }
+    if (to) {
+      const d = new Date(to);
+      if (!Number.isNaN(d.getTime())) {
+        d.setHours(23, 59, 59, 999);
+        startedAt.$lte = d;
+      }
+    }
+    if (Object.keys(startedAt).length) query.startedAt = startedAt;
   }
 
   if (String(search).trim()) {
@@ -4664,27 +4711,94 @@ async function buildAdminTripQuery(reqQuery = {}) {
       Vehicle.find({ vehicleNumber: regex }).select("_id").lean(),
       Driver.find({ name: regex }).select("_id").lean(),
     ]);
-    const searchOr = [
-      { vehicleNumber: regex },
-      { driverName: regex },
-      { invoiceNo: regex },
-      { supplier: regex },
-      { customer: regex },
-      { transporter: regex },
-      { material: regex },
-      ...(matchedVehicles.length ? [{ vehicleId: { $in: matchedVehicles.map((v) => v._id) } }] : []),
-      ...(matchedDrivers.length ? [{ driverId: { $in: matchedDrivers.map((d) => d._id) } }] : []),
-    ];
-    if (query.$or) {
-      query.$and = [{ $or: query.$or }, { $or: searchOr }];
-      delete query.$or;
-    } else {
-      query.$or = searchOr;
-    }
+    andQuery(query, {
+      $or: [
+        { vehicleNumber: regex },
+        { driverName: regex },
+        { invoiceNo: regex },
+        { supplier: regex },
+        { customer: regex },
+        { transporter: regex },
+        { material: regex },
+        { "materials.customer": regex },
+        { externalDestination: regex },
+        ...(matchedVehicles.length ? [{ vehicleId: { $in: matchedVehicles.map((v) => v._id) } }] : []),
+        ...(matchedDrivers.length ? [{ driverId: { $in: matchedDrivers.map((d) => d._id) } }] : []),
+      ],
+    });
   }
 
   return query;
 }
+
+export const getAdminTripCustomers = asyncHandler(async (req, res) => {
+  await requireSystemAdmin(req);
+
+  const { factoryId = "", type = "", from = "", to = "" } = req.query;
+  const match = { tripState: { $ne: "CANCELLED" } };
+
+  if (type === "intra_plant") match.isIntraPlant = true;
+  else if (type) {
+    match.type = type;
+    match.isIntraPlant = { $ne: true };
+  }
+  if (factoryId) {
+    match.$or = [
+      { sourceFactoryId: factoryId },
+      { destinationFactoryId: factoryId },
+      { currentFactoryId: factoryId },
+    ];
+  }
+  if (from || to) {
+    match.startedAt = {};
+    if (from) {
+      const d = new Date(from);
+      if (!Number.isNaN(d.getTime())) match.startedAt.$gte = d;
+    }
+    if (to) {
+      const d = new Date(to);
+      if (!Number.isNaN(d.getTime())) {
+        d.setHours(23, 59, 59, 999);
+        match.startedAt.$lte = d;
+      }
+    }
+  }
+
+  const rows = await Trip.aggregate([
+    { $match: match },
+    {
+      $project: {
+        names: {
+          $setUnion: [
+            {
+              $filter: {
+                input: { $ifNull: ["$materials.customer", []] },
+                as: "c",
+                cond: { $and: [{ $ne: ["$$c", null] }, { $ne: ["$$c", ""] }] },
+              },
+            },
+            {
+              $cond: [
+                { $and: [{ $ne: ["$externalDestination", null] }, { $ne: ["$externalDestination", ""] }] },
+                ["$externalDestination"],
+                [],
+              ],
+            },
+          ],
+        },
+      },
+    },
+    { $unwind: "$names" },
+    { $group: { _id: "$names", trips: { $sum: 1 } } },
+    { $sort: { trips: -1, _id: 1 } },
+    { $limit: 500 },
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    customers: rows.map((r) => ({ name: r._id, trips: r.trips })),
+  });
+});
 
 function fmtExcelDate(d) {
   if (!d) return "";
@@ -4774,6 +4888,9 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
     { metric: "Filters · Material", value: req.query.materialType || "All" },
     { metric: "Filters · Purpose", value: req.query.purpose || "All" },
     { metric: "Filters · Plant", value: req.query.factoryId || "All" },
+    { metric: "Filters · Customer", value: req.query.customer || "All" },
+    { metric: "Filters · From", value: req.query.from || "—" },
+    { metric: "Filters · To", value: req.query.to || "—" },
     { metric: "Filters · Location", value: req.query.location || "All" },
     { metric: "Total trips exported", value: trips.length },
     { metric: "Unique vehicles", value: uniqueVehicles.size },
