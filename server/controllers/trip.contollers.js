@@ -4725,51 +4725,67 @@ export const adminUpdateTrip = asyncHandler(async (req, res) => {
     throw new AppError("Invalid trip ID", 400);
   }
 
-  const allowedFields = [
-    "vehicleNumber",
-    "vehicleType",
-    "transporter",
-    "driverName",
-    "driverContact",
-    "purpose",
-    "materialType",
-    "material",
-    "quantity",
-    "supplier",
-    "customer",
-    "invoiceNo",
-    "invoiceAmount",
-    "destination",
-    "tripState",
-    "status",
-    "location",
-    "loadStatus",
-    "reason",
-  ];
+  const existing = await Trip.findById(tripId);
+  if (!existing) {
+    throw new AppError("Trip not found", 404);
+  }
 
-  const updates = {};
-  for (const field of allowedFields) {
-    if (req.body[field] !== undefined) {
-      updates[field] = req.body[field];
+  const tripUpdates = {};
+  const directFields = ["purpose", "tripState", "status", "location", "loadStatus", "reason"];
+  for (const field of directFields) {
+    if (req.body[field] !== undefined) tripUpdates[field] = req.body[field];
+  }
+  if (req.body.destination !== undefined) {
+    tripUpdates.externalDestination = req.body.destination;
+  }
+
+  // Update materials[0] fields
+  const matMap = {
+    materialType: "materials.0.name",
+    material: "materials.0.material",
+    quantity: "materials.0.quantity",
+    supplier: "materials.0.supplier",
+    customer: "materials.0.customer",
+    invoiceNo: "materials.0.invoiceNo",
+    invoiceAmount: "materials.0.invoiceAmount",
+  };
+  for (const [bodyKey, dbPath] of Object.entries(matMap)) {
+    if (req.body[bodyKey] !== undefined) {
+      tripUpdates[dbPath] = req.body[bodyKey];
     }
   }
 
-  if (Object.keys(updates).length === 0) {
-    throw new AppError("No valid fields provided for update", 400);
+  // Update linked Vehicle if present
+  if (existing.vehicleId) {
+    const vSet = {};
+    if (req.body.vehicleNumber !== undefined) vSet.vehicleNumber = req.body.vehicleNumber;
+    if (req.body.vehicleType !== undefined) vSet.typeOfVehicle = req.body.vehicleType;
+    if (req.body.transporter !== undefined) vSet.transporterName = req.body.transporter;
+    if (Object.keys(vSet).length) {
+      await Vehicle.findByIdAndUpdate(existing.vehicleId, { $set: vSet });
+    }
+  }
+
+  // Update linked Driver if present
+  if (existing.driverId) {
+    const dSet = {};
+    if (req.body.driverName !== undefined) dSet.driverName = req.body.driverName;
+    if (req.body.driverContact !== undefined) dSet.driverContact = req.body.driverContact;
+    if (Object.keys(dSet).length) {
+      await Driver.findByIdAndUpdate(existing.driverId, { $set: dSet });
+    }
   }
 
   const updatedTrip = await Trip.findByIdAndUpdate(
     tripId,
-    { $set: updates },
+    { $set: tripUpdates },
     { new: true }
   )
     .populate("sourceFactoryId", "name code")
     .populate("destinationFactoryId", "name code")
-    .populate("currentFactoryId", "name code");
-
-  if (!updatedTrip) {
-    throw new AppError("Trip not found", 404);
-  }
+    .populate("currentFactoryId", "name code")
+    .populate("vehicleId", "vehicleNumber transporterName typeOfVehicle")
+    .populate("driverId", "driverName driverContact");
 
   return res.status(200).json({
     success: true,
