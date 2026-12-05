@@ -598,10 +598,21 @@ export default function ManageTrips() {
             <div style={{ marginBottom: 6, fontWeight: 600 }}>Customer</div>
             <Select
               showSearch
+              allowClear
               optionFilterProp="label"
               loading={customersLoading}
               value={exportCustomer}
               onChange={(v) => setExportCustomer(v || "all")}
+              onSearch={(text) => {
+                const t = String(text || "").trim();
+                if (t && !customerOptions.some((c) => c.value.toLowerCase() === t.toLowerCase())) {
+                  // keep typed value selectable on blur/enter via onChange when user picks custom
+                }
+              }}
+              filterOption={(input, option) =>
+                String(option?.label || "").toLowerCase().includes(String(input || "").toLowerCase())
+              }
+              notFoundContent={customersLoading ? "Loading..." : "No customer in this range"}
               style={{ width: "100%" }}
               options={[
                 { value: "all", label: "All Customers" },
@@ -609,6 +620,11 @@ export default function ManageTrips() {
               ]}
               placeholder="All Customers / LG / Shivtara..."
             />
+            {!customersLoading && customerOptions.length === 0 ? (
+              <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 6 }}>
+                Is plant/date pe customer list khali hai. Date range badal ke dekho, ya All Customers se export lo.
+              </Text>
+            ) : null}
           </Col>
           <Col span={24}>
             <div style={{ marginBottom: 6, fontWeight: 600 }}>Date Range</div>

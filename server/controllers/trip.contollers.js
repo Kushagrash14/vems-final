@@ -4667,12 +4667,13 @@ async function buildAdminTripQuery(reqQuery = {}) {
   }
   if (purpose) query.purpose = purpose;
   if (location) query.location = location;
-  if (factoryId) {
+  if (factoryId && mongoose.Types.ObjectId.isValid(factoryId)) {
+    const fid = new mongoose.Types.ObjectId(factoryId);
     andQuery(query, {
       $or: [
-        { sourceFactoryId: factoryId },
-        { destinationFactoryId: factoryId },
-        { currentFactoryId: factoryId },
+        { sourceFactoryId: fid },
+        { destinationFactoryId: fid },
+        { currentFactoryId: fid },
       ],
     });
   }
@@ -4690,19 +4691,23 @@ async function buildAdminTripQuery(reqQuery = {}) {
   }
 
   if (from || to) {
-    const startedAt = {};
+    const range = {};
     if (from) {
       const d = new Date(from);
-      if (!Number.isNaN(d.getTime())) startedAt.$gte = d;
+      if (!Number.isNaN(d.getTime())) range.$gte = d;
     }
     if (to) {
       const d = new Date(to);
       if (!Number.isNaN(d.getTime())) {
         d.setHours(23, 59, 59, 999);
-        startedAt.$lte = d;
+        range.$lte = d;
       }
     }
-    if (Object.keys(startedAt).length) query.startedAt = startedAt;
+    if (Object.keys(range).length) {
+      andQuery(query, {
+        $or: [{ startedAt: range }, { createdAt: range }],
+      });
+    }
   }
 
   if (String(search).trim()) {
@@ -4742,61 +4747,59 @@ export const getAdminTripCustomers = asyncHandler(async (req, res) => {
     match.type = type;
     match.isIntraPlant = { $ne: true };
   }
-  if (factoryId) {
+
+  if (factoryId && mongoose.Types.ObjectId.isValid(factoryId)) {
+    const fid = new mongoose.Types.ObjectId(factoryId);
     match.$or = [
-      { sourceFactoryId: factoryId },
-      { destinationFactoryId: factoryId },
-      { currentFactoryId: factoryId },
+      { sourceFactoryId: fid },
+      { destinationFactoryId: fid },
+      { currentFactoryId: fid },
     ];
   }
-  if (from || to) {
-    match.startedAt = {};
-    if (from) {
-      const d = new Date(from);
-      if (!Number.isNaN(d.getTime())) match.startedAt.$gte = d;
-    }
-    if (to) {
-      const d = new Date(to);
-      if (!Number.isNaN(d.getTime())) {
-        d.setHours(23, 59, 59, 999);
-        match.startedAt.$lte = d;
-      }
-    }
+
+  const fromDate = from ? new Date(from) : null;
+  const toDate = to ? new Date(to) : null;
+  if (toDate && !Number.isNaN(toDate.getTime())) toDate.setHours(23, 59, 59, 999);
+
+  if ((fromDate && !Number.isNaN(fromDate.getTime())) || (toDate && !Number.isNaN(toDate.getTime()))) {
+    const range = {};
+    if (fromDate && !Number.isNaN(fromDate.getTime())) range.$gte = fromDate;
+    if (toDate && !Number.isNaN(toDate.getTime())) range.$lte = toDate;
+    match.$and = [
+      {
+        $or: [
+          { startedAt: range },
+          { createdAt: range },
+        ],
+      },
+    ];
   }
 
-  const rows = await Trip.aggregate([
-    { $match: match },
-    {
-      $project: {
-        names: {
-          $setUnion: [
-            {
-              $filter: {
-                input: { $ifNull: ["$materials.customer", []] },
-                as: "c",
-                cond: { $and: [{ $ne: ["$$c", null] }, { $ne: ["$$c", ""] }] },
-              },
-            },
-            {
-              $cond: [
-                { $and: [{ $ne: ["$externalDestination", null] }, { $ne: ["$externalDestination", ""] }] },
-                ["$externalDestination"],
-                [],
-              ],
-            },
-          ],
-        },
-      },
-    },
-    { $unwind: "$names" },
-    { $group: { _id: "$names", trips: { $sum: 1 } } },
-    { $sort: { trips: -1, _id: 1 } },
-    { $limit: 500 },
-  ]);
+  const trips = await Trip.find(match)
+    .select("materials.customer externalDestination")
+    .limit(25000)
+    .lean();
+
+  const counts = new Map();
+  const bump = (raw) => {
+    const name = String(raw || "").trim();
+    if (!name) return;
+    counts.set(name, (counts.get(name) || 0) + 1);
+  };
+
+  for (const trip of trips) {
+    for (const mat of trip.materials || []) bump(mat?.customer);
+    bump(trip.externalDestination);
+  }
+
+  const customers = [...counts.entries()]
+    .map(([name, tripsCount]) => ({ name, trips: tripsCount }))
+    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
+    .slice(0, 500);
 
   return res.status(200).json({
     success: true,
-    customers: rows.map((r) => ({ name: r._id, trips: r.trips })),
+    customers,
   });
 });
 
