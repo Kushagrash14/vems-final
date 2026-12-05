@@ -4628,12 +4628,8 @@ const requireSystemAdmin = async (req) => {
   }
 };
 
-export const getAdminAllTrips = asyncHandler(async (req, res) => {
-  await requireSystemAdmin(req);
-
+async function buildAdminTripQuery(reqQuery = {}) {
   const {
-    page = 1,
-    limit = 20,
     search = "",
     tripState = "",
     type = "",
@@ -4641,7 +4637,7 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
     materialType = "",
     purpose = "",
     location = "",
-  } = req.query;
+  } = reqQuery;
 
   const query = {};
   if (tripState) query.tripState = tripState;
@@ -4662,8 +4658,8 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
     ];
   }
 
-  if (search.trim()) {
-    const regex = new RegExp(search.trim(), "i");
+  if (String(search).trim()) {
+    const regex = new RegExp(String(search).trim(), "i");
     const [matchedVehicles, matchedDrivers] = await Promise.all([
       Vehicle.find({ vehicleNumber: regex }).select("_id").lean(),
       Driver.find({ name: regex }).select("_id").lean(),
@@ -4686,6 +4682,27 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
       query.$or = searchOr;
     }
   }
+
+  return query;
+}
+
+function fmtExcelDate(d) {
+  if (!d) return "";
+  const x = new Date(d);
+  if (Number.isNaN(x.getTime())) return "";
+  const dd = String(x.getDate()).padStart(2, "0");
+  const mm = String(x.getMonth() + 1).padStart(2, "0");
+  const yyyy = x.getFullYear();
+  const hh = String(x.getHours()).padStart(2, "0");
+  const mi = String(x.getMinutes()).padStart(2, "0");
+  return `${dd}-${mm}-${yyyy} ${hh}:${mi}`;
+}
+
+export const getAdminAllTrips = asyncHandler(async (req, res) => {
+  await requireSystemAdmin(req);
+
+  const { page = 1, limit = 20 } = req.query;
+  const query = await buildAdminTripQuery(req.query);
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
@@ -4715,6 +4732,128 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
       totalPages: Math.ceil(total / limitNum),
     },
   });
+});
+
+export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
+  await requireSystemAdmin(req);
+
+  const query = await buildAdminTripQuery(req.query);
+  const total = await Trip.countDocuments(query);
+  if (!total) {
+    return res.status(404).json({ success: false, message: "No trips found for these filters." });
+  }
+
+  const MAX_ROWS = 15000;
+  const trips = await Trip.find(query)
+    .populate("sourceFactoryId", "name location")
+    .populate("destinationFactoryId", "name location")
+    .populate("currentFactoryId", "name location")
+    .populate("vehicleId", "vehicleNumber transporterName typeOfVehicle type")
+    .populate("driverId", "driverName driverContact name contactNumber")
+    .sort({ createdAt: -1 })
+    .limit(MAX_ROWS)
+    .lean();
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "VEMS";
+  wb.created = new Date();
+
+  const summary = wb.addWorksheet("Summary");
+  summary.columns = [
+    { header: "Metric", key: "metric", width: 36 },
+    { header: "Value", key: "value", width: 40 },
+  ];
+  const uniqueVehicles = new Set(
+    trips.map((t) => t.vehicleId?.vehicleNumber || t.vehicleNumber).filter(Boolean)
+  );
+  summary.addRows([
+    { metric: "Exported at", value: fmtExcelDate(new Date()) },
+    { metric: "Filters · Search", value: req.query.search || "—" },
+    { metric: "Filters · Trip State", value: req.query.tripState || "All" },
+    { metric: "Filters · Trip Type", value: req.query.type || "All" },
+    { metric: "Filters · Material", value: req.query.materialType || "All" },
+    { metric: "Filters · Purpose", value: req.query.purpose || "All" },
+    { metric: "Filters · Plant", value: req.query.factoryId || "All" },
+    { metric: "Filters · Location", value: req.query.location || "All" },
+    { metric: "Total trips exported", value: trips.length },
+    { metric: "Unique vehicles", value: uniqueVehicles.size },
+    ...(total > MAX_ROWS
+      ? [{ metric: "Note", value: `Matched ${total} trips; export capped at ${MAX_ROWS}` }]
+      : []),
+  ]);
+  summary.getRow(1).font = { bold: true };
+
+  const sheet = wb.addWorksheet("Trips");
+  sheet.columns = [
+    { header: "S.No", key: "sno", width: 8 },
+    { header: "Vehicle Number", key: "vehicleNumber", width: 16 },
+    { header: "Ownership", key: "ownership", width: 12 },
+    { header: "Vehicle Type", key: "vehicleType", width: 14 },
+    { header: "Transporter", key: "transporter", width: 22 },
+    { header: "Trip Type", key: "tripType", width: 18 },
+    { header: "Trip State", key: "tripState", width: 12 },
+    { header: "Purpose", key: "purpose", width: 12 },
+    { header: "Material Type", key: "materialType", width: 14 },
+    { header: "Material", key: "material", width: 22 },
+    { header: "Quantity", key: "quantity", width: 10 },
+    { header: "Supplier", key: "supplier", width: 22 },
+    { header: "Customer", key: "customer", width: 24 },
+    { header: "Invoice No", key: "invoiceNo", width: 16 },
+    { header: "Invoice Amount", key: "invoiceAmount", width: 14 },
+    { header: "Source Plant", key: "source", width: 20 },
+    { header: "Destination Plant", key: "destination", width: 24 },
+    { header: "Current Plant", key: "current", width: 18 },
+    { header: "Driver", key: "driver", width: 18 },
+    { header: "Driver Phone", key: "driverPhone", width: 14 },
+    { header: "Location", key: "location", width: 16 },
+    { header: "Status", key: "status", width: 14 },
+    { header: "Load Status", key: "loadStatus", width: 12 },
+    { header: "Started At", key: "startedAt", width: 18 },
+    { header: "Checked In At", key: "checkedInAt", width: 18 },
+    { header: "Completed At", key: "completedAt", width: 18 },
+    { header: "Trip ID", key: "tripId", width: 26 },
+  ];
+
+  trips.forEach((t, i) => {
+    const mat = t.materials?.[0] || {};
+    sheet.addRow({
+      sno: i + 1,
+      vehicleNumber: t.vehicleId?.vehicleNumber || t.vehicleNumber || "—",
+      ownership: t.vehicleId?.type || "",
+      vehicleType: t.vehicleId?.typeOfVehicle || "",
+      transporter: t.vehicleId?.transporterName || t.transporter || "",
+      tripType: t.isIntraPlant ? "intra_plant" : t.type || "",
+      tripState: t.tripState || "",
+      purpose: t.purpose || "",
+      materialType: mat.name || t.materialType || "",
+      material: mat.material || t.material || "",
+      quantity: mat.quantity ?? t.quantity ?? "",
+      supplier: mat.supplier || t.supplier || t.externalSource || "",
+      customer: mat.customer || t.customer || t.externalDestination || "",
+      invoiceNo: mat.invoiceNo || t.invoiceNo || "",
+      invoiceAmount: mat.invoiceAmount ?? t.invoiceAmount ?? "",
+      source: t.sourceFactoryId?.name || t.externalSource || "",
+      destination: t.destinationFactoryId?.name || t.externalDestination || "",
+      current: t.currentFactoryId?.name || "",
+      driver: t.driverId?.driverName || t.driverId?.name || t.driverName || "",
+      driverPhone: t.driverId?.driverContact || t.driverId?.contactNumber || t.driverContact || "",
+      location: t.location || "",
+      status: t.status || "",
+      loadStatus: t.loadStatus || "",
+      startedAt: fmtExcelDate(t.startedAt),
+      checkedInAt: fmtExcelDate(t.checkedInAt),
+      completedAt: fmtExcelDate(t.completedAt),
+      tripId: String(t._id),
+    });
+  });
+  sheet.getRow(1).font = { bold: true };
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  const filename = `manage-trips-${stamp}.xlsx`;
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  await wb.xlsx.write(res);
+  res.end();
 });
 
 export const adminUpdateTrip = asyncHandler(async (req, res) => {

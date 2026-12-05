@@ -20,6 +20,7 @@ import {
   EditOutlined,
   DeleteOutlined,
   ReloadOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import api from "../../../../../services/API/Api/api";
 
@@ -56,20 +57,64 @@ export default function ManageTrips() {
   // Edit Modal
   const [editingTrip, setEditingTrip] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [form] = Form.useForm();
+
+  const buildFilterParams = () => {
+    const params = {};
+    if (appliedSearch) params.search = appliedSearch;
+    if (tripStateFilter) params.tripState = tripStateFilter;
+    if (typeFilter) params.type = typeFilter;
+    if (materialTypeFilter) params.materialType = materialTypeFilter;
+    if (purposeFilter) params.purpose = purposeFilter;
+    if (plantFilter) params.factoryId = plantFilter;
+    if (locationFilter) params.location = locationFilter;
+    return params;
+  };
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      const res = await api.get("/admin/trips/export", {
+        params: buildFilterParams(),
+        responseType: "blob",
+      });
+      const disposition = res.headers?.["content-disposition"] || "";
+      const match = /filename="?([^"]+)"?/i.exec(disposition);
+      const filename = match?.[1] || `manage-trips-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const blob = new Blob([res.data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      message.success("Excel downloaded");
+    } catch (err) {
+      let msg = "Export failed";
+      const data = err?.response?.data;
+      if (data instanceof Blob) {
+        try {
+          const text = await data.text();
+          const parsed = JSON.parse(text);
+          msg = parsed?.message || msg;
+        } catch {}
+      } else if (data?.message) {
+        msg = data.message;
+      }
+      message.error(msg);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const fetchTrips = useCallback(
     async (page = 1, pageSize = 20) => {
       setLoading(true);
       try {
-        const params = { page, limit: pageSize };
-        if (appliedSearch) params.search = appliedSearch;
-        if (tripStateFilter) params.tripState = tripStateFilter;
-        if (typeFilter) params.type = typeFilter;
-        if (materialTypeFilter) params.materialType = materialTypeFilter;
-        if (purposeFilter) params.purpose = purposeFilter;
-        if (plantFilter) params.factoryId = plantFilter;
-        if (locationFilter) params.location = locationFilter;
+        const params = { page, limit: pageSize, ...buildFilterParams() };
 
         const { data } = await api.get("/admin/trips", { params });
         if (data?.success) {
@@ -301,12 +346,22 @@ export default function ManageTrips() {
             </Text>
           </Col>
           <Col>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => fetchTrips(pagination.current, pagination.pageSize)}
-            >
-              Refresh
-            </Button>
+            <Space>
+              <Button
+                type="primary"
+                icon={<DownloadOutlined />}
+                loading={exporting}
+                onClick={handleExportExcel}
+              >
+                Export Excel
+              </Button>
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={() => fetchTrips(pagination.current, pagination.pageSize)}
+              >
+                Refresh
+              </Button>
+            </Space>
           </Col>
         </Row>
 
