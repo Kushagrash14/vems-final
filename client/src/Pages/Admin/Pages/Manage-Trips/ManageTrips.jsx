@@ -93,13 +93,16 @@ export default function ManageTrips() {
   };
 
   const loadExportCustomers = useCallback(async () => {
+    if (!exportPlant) {
+      setCustomerOptions([]);
+      return;
+    }
     setCustomersLoading(true);
     try {
-      const params = {};
-      if (exportPlant) params.factoryId = exportPlant;
+      const params = { factoryId: exportPlant };
       if (exportType) params.type = exportType;
-      if (exportRange?.[0]) params.from = exportRange[0].startOf("day").format("YYYY-MM-DD");
-      if (exportRange?.[1]) params.to = exportRange[1].endOf("day").format("YYYY-MM-DD");
+      if (exportRange?.[0]) params.from = exportRange[0].format("YYYY-MM-DD");
+      if (exportRange?.[1]) params.to = exportRange[1].format("YYYY-MM-DD");
       const { data } = await api.get("/admin/trips/customers", { params });
       setCustomerOptions(
         (data?.customers || []).map((c) => ({
@@ -107,8 +110,16 @@ export default function ManageTrips() {
           label: `${c.name} (${c.trips})`,
         }))
       );
-    } catch {
+      if (!(data?.customers || []).length) {
+        message.info(
+          data?.matchedTrips
+            ? `${data.matchedTrips} trips mile, lekin customer name blank hai — All Customers se export lo`
+            : "Is plant/date pe trips nahi mile — date range check karo"
+        );
+      }
+    } catch (err) {
       setCustomerOptions([]);
+      message.error(err?.response?.data?.message || "Customer list load nahi hui");
     } finally {
       setCustomersLoading(false);
     }
@@ -131,8 +142,8 @@ export default function ManageTrips() {
       };
       if (exportType) params.type = exportType;
       if (exportCustomer && exportCustomer !== "all") params.customer = exportCustomer;
-      if (exportRange?.[0]) params.from = exportRange[0].startOf("day").format("YYYY-MM-DD");
-      if (exportRange?.[1]) params.to = exportRange[1].endOf("day").format("YYYY-MM-DD");
+      if (exportRange?.[0]) params.from = exportRange[0].format("YYYY-MM-DD");
+      if (exportRange?.[1]) params.to = exportRange[1].format("YYYY-MM-DD");
 
       const res = await api.get("/admin/trips/export", {
         params,
