@@ -119,21 +119,22 @@ export default function ManageTrips() {
 
   const openEditModal = (record) => {
     setEditingTrip(record);
+    const mat = record.materials?.[0] || {};
     form.setFieldsValue({
-      vehicleNumber: record.vehicleNumber || "",
-      vehicleType: record.vehicleType || "",
-      transporter: record.transporter || "",
-      driverName: record.driverName || "",
-      driverContact: record.driverContact || "",
+      vehicleNumber: record.vehicleNumber || record.vehicleId?.vehicleNumber || "",
+      vehicleType: record.vehicleType || record.vehicleId?.typeOfVehicle || "",
+      transporter: record.transporter || record.vehicleId?.transporterName || "",
+      driverName: record.driverName || record.driverId?.driverName || "",
+      driverContact: record.driverContact || record.driverId?.driverContact || "",
       purpose: record.purpose || "",
-      materialType: record.materialType || "",
-      material: record.material || "",
-      quantity: record.quantity ?? "",
-      supplier: record.supplier || "",
-      customer: record.customer || "",
-      invoiceNo: record.invoiceNo || "",
-      invoiceAmount: record.invoiceAmount ?? "",
-      destination: record.destination || "",
+      materialType: record.materialType || mat.name || "",
+      material: record.material || mat.material || "",
+      quantity: record.quantity ?? mat.quantity ?? "",
+      supplier: record.supplier || mat.supplier || "",
+      customer: record.customer || mat.customer || "",
+      invoiceNo: record.invoiceNo || mat.invoiceNo || "",
+      invoiceAmount: record.invoiceAmount ?? mat.invoiceAmount ?? "",
+      destination: record.destination || record.externalDestination || record.destinationFactoryId?.name || "",
       tripState: record.tripState || "",
       status: record.status || "",
       location: record.location || "",
@@ -433,7 +434,7 @@ export default function ManageTrips() {
       </Card>
 
       <Modal
-        title={`Edit Trip — ${editingTrip?.vehicleNumber || ""}`}
+        title={`Edit Trip — ${editingTrip?.vehicleNumber || editingTrip?.vehicleId?.vehicleNumber || ""}`}
         open={!!editingTrip}
         onCancel={() => setEditingTrip(null)}
         onOk={handleSaveEdit}
