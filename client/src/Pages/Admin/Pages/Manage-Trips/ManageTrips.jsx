@@ -64,6 +64,8 @@ export default function ManageTrips() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportPlant, setExportPlant] = useState("");
   const [exportType, setExportType] = useState("");
+  const [exportPurpose, setExportPurpose] = useState("");
+  const [exportTransporter, setExportTransporter] = useState("all");
   const [exportCustomer, setExportCustomer] = useState("all");
   const [exportRange, setExportRange] = useState(() => [
     dayjs().startOf("month"),
@@ -71,6 +73,8 @@ export default function ManageTrips() {
   ]);
   const [customerOptions, setCustomerOptions] = useState([]);
   const [customersLoading, setCustomersLoading] = useState(false);
+  const [transporterOptions, setTransporterOptions] = useState([]);
+  const [transportersLoading, setTransportersLoading] = useState(false);
   const [form] = Form.useForm();
 
   const buildFilterParams = () => {
@@ -85,12 +89,53 @@ export default function ManageTrips() {
     return params;
   };
 
+  const buildExportFilterParams = useCallback(() => {
+    const params = {};
+    if (exportPlant) params.factoryId = exportPlant;
+    if (exportType) params.type = exportType;
+    if (exportPurpose) params.purpose = exportPurpose;
+    if (exportTransporter && exportTransporter !== "all") params.transporter = exportTransporter;
+    if (exportCustomer && exportCustomer !== "all") params.customer = exportCustomer;
+    if (exportRange?.[0]) params.from = exportRange[0].format("YYYY-MM-DD");
+    if (exportRange?.[1]) params.to = exportRange[1].format("YYYY-MM-DD");
+    return params;
+  }, [exportPlant, exportType, exportPurpose, exportTransporter, exportCustomer, exportRange]);
+
   const openExportModal = () => {
     setExportPlant(plantFilter || "");
     setExportType(typeFilter || "");
+    setExportPurpose(purposeFilter || "");
+    setExportTransporter("all");
     setExportCustomer("all");
     setExportOpen(true);
   };
+
+  const loadExportTransporters = useCallback(async () => {
+    if (!exportPlant) {
+      setTransporterOptions([]);
+      return;
+    }
+    setTransportersLoading(true);
+    try {
+      const params = { factoryId: exportPlant };
+      if (exportType) params.type = exportType;
+      if (exportPurpose) params.purpose = exportPurpose;
+      if (exportRange?.[0]) params.from = exportRange[0].format("YYYY-MM-DD");
+      if (exportRange?.[1]) params.to = exportRange[1].format("YYYY-MM-DD");
+      const { data } = await api.get("/admin/trips/transporters", { params });
+      setTransporterOptions(
+        (data?.transporters || []).map((t) => ({
+          value: t.name,
+          label: `${t.name} (${t.trips})`,
+        }))
+      );
+    } catch (err) {
+      setTransporterOptions([]);
+      message.error(err?.response?.data?.message || "Transporter list load nahi hui");
+    } finally {
+      setTransportersLoading(false);
+    }
+  }, [exportPlant, exportType, exportPurpose, exportRange]);
 
   const loadExportCustomers = useCallback(async () => {
     if (!exportPlant) {
@@ -101,6 +146,8 @@ export default function ManageTrips() {
     try {
       const params = { factoryId: exportPlant };
       if (exportType) params.type = exportType;
+      if (exportPurpose) params.purpose = exportPurpose;
+      if (exportTransporter && exportTransporter !== "all") params.transporter = exportTransporter;
       if (exportRange?.[0]) params.from = exportRange[0].format("YYYY-MM-DD");
       if (exportRange?.[1]) params.to = exportRange[1].format("YYYY-MM-DD");
       const { data } = await api.get("/admin/trips/customers", { params });
@@ -110,20 +157,18 @@ export default function ManageTrips() {
           label: `${c.name} (${c.trips})`,
         }))
       );
-      if (!(data?.customers || []).length) {
-        message.info(
-          data?.matchedTrips
-            ? `${data.matchedTrips} trips mile, lekin customer name blank hai — All Customers se export lo`
-            : "Is plant/date pe trips nahi mile — date range check karo"
-        );
-      }
     } catch (err) {
       setCustomerOptions([]);
       message.error(err?.response?.data?.message || "Customer list load nahi hui");
     } finally {
       setCustomersLoading(false);
     }
-  }, [exportPlant, exportType, exportRange]);
+  }, [exportPlant, exportType, exportPurpose, exportTransporter, exportRange]);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    loadExportTransporters();
+  }, [exportOpen, loadExportTransporters]);
 
   useEffect(() => {
     if (!exportOpen) return;
@@ -137,13 +182,7 @@ export default function ManageTrips() {
     }
     setExporting(true);
     try {
-      const params = {
-        factoryId: exportPlant,
-      };
-      if (exportType) params.type = exportType;
-      if (exportCustomer && exportCustomer !== "all") params.customer = exportCustomer;
-      if (exportRange?.[0]) params.from = exportRange[0].format("YYYY-MM-DD");
-      if (exportRange?.[1]) params.to = exportRange[1].format("YYYY-MM-DD");
+      const params = buildExportFilterParams();
 
       const res = await api.get("/admin/trips/export", {
         params,
@@ -153,10 +192,17 @@ export default function ManageTrips() {
       const match = /filename="?([^"]+)"?/i.exec(disposition);
       const plantName = factories.find((f) => f.value === exportPlant)?.label || "plant";
       const safePlant = String(plantName).replace(/[^a-zA-Z0-9_-]+/g, "_");
-      const safeCust = exportCustomer === "all" ? "all-customers" : String(exportCustomer).replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const safeTransporter =
+        exportTransporter === "all"
+          ? "all-transporters"
+          : String(exportTransporter).replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const safeCust =
+        exportCustomer === "all"
+          ? "all-customers"
+          : String(exportCustomer).replace(/[^a-zA-Z0-9_-]+/g, "_");
       const filename =
         match?.[1] ||
-        `${safePlant}-${safeCust}-${exportRange?.[0]?.format("YYYY-MM") || "trips"}.xlsx`;
+        `${safePlant}-${safeTransporter}-${safeCust}-${exportRange?.[0]?.format("YYYY-MM") || "trips"}.xlsx`;
       const blob = new Blob([res.data], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
@@ -571,11 +617,11 @@ export default function ManageTrips() {
         confirmLoading={exporting}
         okText="Download Excel"
         okButtonProps={{ icon: <DownloadOutlined /> }}
-        width={560}
+        width={600}
         destroyOnClose
       >
         <Text type="secondary" style={{ display: "block", marginBottom: 16 }}>
-          Plant, trip type, customer aur date select karo. Excel mein detailed trip rows aayengi.
+          Plant, trip type, transporter, customer aur date select karo. All options se poora data, ya kisi ek transporter / customer ka filtered Excel nikal sakte ho.
         </Text>
         <Row gutter={[12, 12]}>
           <Col span={24}>
@@ -583,43 +629,88 @@ export default function ManageTrips() {
             <Select
               placeholder="Select plant"
               value={exportPlant || undefined}
-              onChange={(v) => { setExportPlant(v || ""); setExportCustomer("all"); }}
+              onChange={(v) => {
+                setExportPlant(v || "");
+                setExportTransporter("all");
+                setExportCustomer("all");
+              }}
               showSearch
               optionFilterProp="label"
               style={{ width: "100%" }}
               options={factories}
             />
           </Col>
-          <Col span={24}>
+          <Col xs={24} sm={12}>
             <div style={{ marginBottom: 6, fontWeight: 600 }}>Trip Type</div>
             <Select
-              allowClear
-              placeholder="All types"
-              value={exportType || undefined}
-              onChange={(v) => { setExportType(v || ""); setExportCustomer("all"); }}
+              value={exportType || "all"}
+              onChange={(v) => {
+                setExportType(!v || v === "all" ? "" : v);
+                setExportTransporter("all");
+                setExportCustomer("all");
+              }}
               style={{ width: "100%" }}
               options={[
-                { value: "external_delivery", label: "External" },
-                { value: "internal_transfer", label: "Internal" },
+                { value: "all", label: "All Types (External + Internal + Intra)" },
+                { value: "external_delivery", label: "External Delivery" },
+                { value: "internal_transfer", label: "Internal Transfer" },
                 { value: "intra_plant", label: "Intra-Plant" },
               ]}
             />
+          </Col>
+          <Col xs={24} sm={12}>
+            <div style={{ marginBottom: 6, fontWeight: 600 }}>Purpose</div>
+            <Select
+              value={exportPurpose || "all"}
+              onChange={(v) => {
+                setExportPurpose(!v || v === "all" ? "" : v);
+                setExportTransporter("all");
+                setExportCustomer("all");
+              }}
+              style={{ width: "100%" }}
+              options={[
+                { value: "all", label: "All Purpose" },
+                { value: "Pickup", label: "Pickup" },
+                { value: "Delivery", label: "Delivery" },
+              ]}
+            />
+          </Col>
+          <Col span={24}>
+            <div style={{ marginBottom: 6, fontWeight: 600 }}>Transporter</div>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              loading={transportersLoading}
+              value={exportTransporter}
+              onChange={(v) => {
+                setExportTransporter(v || "all");
+                setExportCustomer("all");
+              }}
+              filterOption={(input, option) =>
+                String(option?.label || "").toLowerCase().includes(String(input || "").toLowerCase())
+              }
+              notFoundContent={transportersLoading ? "Loading..." : "No transporter in this range"}
+              style={{ width: "100%" }}
+              options={[
+                { value: "all", label: "All Transporters" },
+                ...transporterOptions,
+              ]}
+              placeholder="All Transporters / PGTL / ..."
+            />
+            {!transportersLoading && exportPlant && transporterOptions.length === 0 ? (
+              <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 6 }}>
+                Is plant/date pe transporter name blank hai — All Transporters se export lo.
+              </Text>
+            ) : null}
           </Col>
           <Col span={24}>
             <div style={{ marginBottom: 6, fontWeight: 600 }}>Customer</div>
             <Select
               showSearch
-              allowClear
               optionFilterProp="label"
               loading={customersLoading}
               value={exportCustomer}
               onChange={(v) => setExportCustomer(v || "all")}
-              onSearch={(text) => {
-                const t = String(text || "").trim();
-                if (t && !customerOptions.some((c) => c.value.toLowerCase() === t.toLowerCase())) {
-                  // keep typed value selectable on blur/enter via onChange when user picks custom
-                }
-              }}
               filterOption={(input, option) =>
                 String(option?.label || "").toLowerCase().includes(String(input || "").toLowerCase())
               }
@@ -631,9 +722,9 @@ export default function ManageTrips() {
               ]}
               placeholder="All Customers / LG / Shivtara..."
             />
-            {!customersLoading && customerOptions.length === 0 ? (
+            {!customersLoading && exportPlant && customerOptions.length === 0 ? (
               <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 6 }}>
-                Is plant/date pe customer list khali hai. Date range badal ke dekho, ya All Customers se export lo.
+                Is filter pe customer list khali hai — All Customers se export lo.
               </Text>
             ) : null}
           </Col>
@@ -641,7 +732,11 @@ export default function ManageTrips() {
             <div style={{ marginBottom: 6, fontWeight: 600 }}>Date Range</div>
             <RangePicker
               value={exportRange}
-              onChange={(v) => setExportRange(v)}
+              onChange={(v) => {
+                setExportRange(v);
+                setExportTransporter("all");
+                setExportCustomer("all");
+              }}
               style={{ width: "100%" }}
               allowClear={false}
             />

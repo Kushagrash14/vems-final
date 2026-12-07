@@ -4703,6 +4703,17 @@ function applyCustomerFilter(query, customer) {
   });
 }
 
+async function applyTransporterFilter(query, transporter) {
+  const name = normalizeCustomerName(transporter);
+  if (!name || name.toLowerCase() === "all") return query;
+  const tRegex = new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i");
+  const vehicles = await Vehicle.find({ transporterName: tRegex }).select("_id").lean();
+  const vehicleIds = vehicles.map((v) => v._id);
+  const clauses = [{ transporter: tRegex }];
+  if (vehicleIds.length) clauses.unshift({ vehicleId: { $in: vehicleIds } });
+  return andQuery(query, { $or: clauses });
+}
+
 async function buildAdminTripQuery(reqQuery = {}) {
   const {
     search = "",
@@ -4713,6 +4724,7 @@ async function buildAdminTripQuery(reqQuery = {}) {
     purpose = "",
     location = "",
     customer = "",
+    transporter = "",
     from = "",
     to = "",
   } = reqQuery;
@@ -4732,12 +4744,15 @@ async function buildAdminTripQuery(reqQuery = {}) {
   if (location) query.location = location;
   applyFactoryFilter(query, factoryId);
   applyCustomerFilter(query, customer);
+  await applyTransporterFilter(query, transporter);
   applyDateFilter(query, from, to);
 
   if (String(search).trim()) {
     const regex = new RegExp(escapeRegex(String(search).trim()), "i");
     const [matchedVehicles, matchedDrivers] = await Promise.all([
-      Vehicle.find({ vehicleNumber: regex }).select("_id").lean(),
+      Vehicle.find({
+        $or: [{ vehicleNumber: regex }, { transporterName: regex }],
+      }).select("_id").lean(),
       Driver.find({
         $or: [{ driverName: regex }, { name: regex }],
       }).select("_id").lean(),
@@ -4764,14 +4779,22 @@ async function buildAdminTripQuery(reqQuery = {}) {
   return query;
 }
 
+function buildExportOptionMatch(reqQuery = {}) {
+  const { factoryId = "", type = "", purpose = "", from = "", to = "", transporter = "", customer = "" } = reqQuery;
+  const match = { tripState: { $ne: "CANCELLED" } };
+  applyTypeFilter(match, type);
+  if (purpose) match.purpose = purpose;
+  applyFactoryFilter(match, factoryId);
+  applyCustomerFilter(match, customer);
+  applyDateFilter(match, from, to);
+  return { match, transporter };
+}
+
 export const getAdminTripCustomers = asyncHandler(async (req, res) => {
   await requireSystemAdmin(req);
 
-  const { factoryId = "", type = "", from = "", to = "" } = req.query;
-  const match = { tripState: { $ne: "CANCELLED" } };
-  applyTypeFilter(match, type);
-  applyFactoryFilter(match, factoryId);
-  applyDateFilter(match, from, to);
+  const { match, transporter } = buildExportOptionMatch(req.query);
+  await applyTransporterFilter(match, transporter);
 
   const trips = await Trip.find(match)
     .select("materials.customer externalDestination")
@@ -4801,6 +4824,38 @@ export const getAdminTripCustomers = asyncHandler(async (req, res) => {
     success: true,
     matchedTrips: trips.length,
     customers,
+  });
+});
+
+export const getAdminTripTransporters = asyncHandler(async (req, res) => {
+  await requireSystemAdmin(req);
+
+  const { match } = buildExportOptionMatch({ ...req.query, transporter: "" });
+
+  const trips = await Trip.find(match)
+    .select("vehicleId transporter")
+    .populate("vehicleId", "transporterName")
+    .limit(30000)
+    .lean();
+
+  const counts = new Map();
+  for (const trip of trips) {
+    const name = normalizeCustomerName(trip.vehicleId?.transporterName || trip.transporter);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const prev = counts.get(key) || { name, trips: 0 };
+    prev.trips += 1;
+    counts.set(key, prev);
+  }
+
+  const transporters = [...counts.values()]
+    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
+    .slice(0, 500);
+
+  return res.status(200).json({
+    success: true,
+    matchedTrips: trips.length,
+    transporters,
   });
 });
 
@@ -4921,9 +4976,17 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
 
   const vehicleTripCounts = new Map();
   const customerTripCounts = new Map();
+  const transporterTripCounts = new Map();
   for (const t of trips) {
     const vNo = t.vehicleId?.vehicleNumber || t.vehicleNumber;
     if (vNo) vehicleTripCounts.set(vNo, (vehicleTripCounts.get(vNo) || 0) + 1);
+    const transporterName = normalizeCustomerName(t.vehicleId?.transporterName || t.transporter);
+    if (transporterName) {
+      const key = transporterName.toLowerCase();
+      const prev = transporterTripCounts.get(key) || { name: transporterName, trips: 0 };
+      prev.trips += 1;
+      transporterTripCounts.set(key, prev);
+    }
     for (const name of tripCustomersList(t)) {
       const key = name.toLowerCase();
       const prev = customerTripCounts.get(key) || { name, trips: 0 };
@@ -4945,12 +5008,14 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
     { metric: "Filters · Material", value: req.query.materialType || "All" },
     { metric: "Filters · Purpose", value: req.query.purpose || "All" },
     { metric: "Filters · Plant", value: plantName || req.query.factoryId || "All" },
+    { metric: "Filters · Transporter", value: req.query.transporter || "All" },
     { metric: "Filters · Customer", value: req.query.customer || "All" },
     { metric: "Filters · From (IST)", value: req.query.from || "—" },
     { metric: "Filters · To (IST)", value: req.query.to || "—" },
     { metric: "Filters · Location", value: req.query.location || "All" },
     { metric: "Total trips exported", value: trips.length },
     { metric: "Unique vehicles", value: vehicleTripCounts.size },
+    { metric: "Unique transporters", value: transporterTripCounts.size },
     { metric: "Unique customers", value: customerTripCounts.size },
     ...(total > MAX_ROWS
       ? [{ metric: "Note", value: `Matched ${total} trips; export capped at ${MAX_ROWS}` }]
@@ -5037,6 +5102,19 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
     });
   vehiclesSheet.getRow(1).font = { bold: true };
 
+  const transportersSheet = wb.addWorksheet("Transporters");
+  transportersSheet.columns = [
+    { header: "S.No", key: "sno", width: 8 },
+    { header: "Transporter", key: "transporter", width: 36 },
+    { header: "Trip Count", key: "trips", width: 12 },
+  ];
+  [...transporterTripCounts.values()]
+    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
+    .forEach((row, i) => {
+      transportersSheet.addRow({ sno: i + 1, transporter: row.name, trips: row.trips });
+    });
+  transportersSheet.getRow(1).font = { bold: true };
+
   const customersSheet = wb.addWorksheet("Customers");
   customersSheet.columns = [
     { header: "S.No", key: "sno", width: 8 },
@@ -5052,8 +5130,9 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
 
   const stamp = ymdIST(new Date());
   const plantSlug = slug(plantName || req.query.factoryId || "all-plants") || "plant";
+  const transporterSlug = slug(req.query.transporter || "all-transporters") || "transporters";
   const custSlug = slug(req.query.customer || "all-customers") || "customers";
-  const filename = `${plantSlug}-${custSlug}-${req.query.from || stamp}.xlsx`;
+  const filename = `${plantSlug}-${transporterSlug}-${custSlug}-${req.query.from || stamp}.xlsx`;
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
   await wb.xlsx.write(res);
