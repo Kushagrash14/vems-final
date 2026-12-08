@@ -4052,15 +4052,9 @@ const ymdIST  = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: APP_T
 /** Start / end of the IST calendar day that contains `value` ("2026-10-15" or any ISO date). */
 const istDayBoundary = (value, endOfDay) => {
   if (!value) return null;
-  const raw = String(value).trim();
-  const ymd = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-  let day = ymd?.[1] || null;
-  if (!day) {
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return null;
-    day = ymdIST(d);
-  }
-  if (!day) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  const day = ymdIST(d);
   return new Date(`${day}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}+05:30`);
 };
 
@@ -4286,7 +4280,8 @@ export const getDownloadTrips = async (req, res) => {
       { key: "tripId",         width: 28 },
       { key: "vehicleNo",      width: 16 },
       { key: "purpose",        width: 16 },
-      // TRIP INFO (4-7)
+      // TRIP INFO (4-8)
+      { key: "tripDate",       width: 14 },
       { key: "segNo",          width: 8  },
       { key: "tripType",       width: 14 },
       { key: "status",         width: 12 },
@@ -4322,11 +4317,11 @@ export const getDownloadTrips = async (req, res) => {
     const labelRow1 = wsDetail.addRow([]);
     const sectionDefs = [
       { col: 1,  span: 3, label: "PINNED"           },
-      { col: 4,  span: 4, label: "TRIP INFO"        },
-      { col: 8,  span: 4, label: "VEHICLE"          },
-      { col: 12, span: 5, label: "DRIVER"           },
-      { col: 17, span: 4, label: "ROUTE"            },
-      { col: 21, span: 9, label: "MATERIAL / CARGO" },
+      { col: 4,  span: 5, label: "TRIP INFO"        },
+      { col: 9,  span: 4, label: "VEHICLE"          },
+      { col: 13, span: 5, label: "DRIVER"           },
+      { col: 18, span: 4, label: "ROUTE"            },
+      { col: 22, span: 9, label: "MATERIAL / CARGO" },
     ];
     sectionDefs.forEach(({ col, span, label }) => {
       labelRow1.getCell(col).value = label;
@@ -4337,7 +4332,7 @@ export const getDownloadTrips = async (req, res) => {
 
     const headerRow1 = wsDetail.addRow([
       "Trip ID", "Vehicle No.", "Purpose",
-      "Seg #", "Trip Type", "Status", "Cancellation Reason",
+      "Date", "Seg #", "Trip Type", "Status", "Cancellation Reason",
       "Category", "Vehicle Type", "PUC Expiry", "Transporter",
       "Driver Name", "Contact", "ID Type", "ID Number", "License No.",
       "Source Factory", "Source Location", "Dest. Factory", "Dest. Location",
@@ -4477,6 +4472,7 @@ export const getDownloadTrips = async (req, res) => {
             tripIdStr,
             vehicle.vehicleNumber || "",
             seg.purpose || trip.purpose || "",
+            fmtDate(trip.startedAt || trip.createdAt),
             `Seg ${seg.segmentNumber}`,
             seg.triptype === "INTERNAL" ? "Internal" : "External",
             statusLabel,
@@ -4634,109 +4630,12 @@ const requireSystemAdmin = async (req) => {
   }
 };
 
-function andQuery(query, clause) {
-  if (!clause || !Object.keys(clause).length) return query;
-  if (!query.$and) query.$and = [];
-  query.$and.push(clause);
-  return query;
-}
+export const getAdminAllTrips = asyncHandler(async (req, res) => {
+  await requireSystemAdmin(req);
 
-function normalizeCustomerName(raw) {
-  return String(raw || "").trim().replace(/\s+/g, " ");
-}
-
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function parseIstRange(from, to) {
-  const fromDate = from ? istDayBoundary(String(from).slice(0, 10), false) : null;
-  const toDate = to ? istDayBoundary(String(to).slice(0, 10), true) : null;
-  return { fromDate, toDate };
-}
-
-function applyFactoryFilter(query, factoryId) {
-  if (!factoryId || !mongoose.Types.ObjectId.isValid(factoryId)) return query;
-  const fid = new mongoose.Types.ObjectId(factoryId);
-  return andQuery(query, {
-    $or: [
-      { sourceFactoryId: fid },
-      { destinationFactoryId: fid },
-      { currentFactoryId: fid },
-      { "tripHistory.factoryId": fid },
-    ],
-  });
-}
-
-function applyDateFilter(query, from, to) {
-  const { fromDate, toDate } = parseIstRange(from, to);
-  if (!fromDate && !toDate) return query;
-  const range = {};
-  if (fromDate) range.$gte = fromDate;
-  if (toDate) range.$lte = toDate;
-  return andQuery(query, {
-    $or: [{ startedAt: range }, { createdAt: range }],
-  });
-}
-
-function applyTypeFilter(query, type) {
-  if (!type) return query;
-  if (type === "intra_plant") {
-    query.isIntraPlant = true;
-    return query;
-  }
-  query.type = type;
-  query.isIntraPlant = { $ne: true };
-  return query;
-}
-
-function parseNameList(value) {
-  const raw = Array.isArray(value)
-    ? value.flatMap((v) => String(v || "").split(","))
-    : String(value || "").split(",");
-  const names = [];
-  const seen = new Set();
-  for (const item of raw) {
-    const name = normalizeCustomerName(item);
-    if (!name || name.toLowerCase() === "all") continue;
-    const key = name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(name);
-  }
-  return names;
-}
-
-function applyCustomerFilter(query, customer) {
-  const names = parseNameList(customer);
-  if (!names.length) return query;
-  const orClauses = [];
-  for (const name of names) {
-    const custRegex = new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i");
-    orClauses.push(
-      { "materials.customer": custRegex },
-      { externalDestination: custRegex },
-      { customer: custRegex }
-    );
-  }
-  return andQuery(query, { $or: orClauses });
-}
-
-async function applyTransporterFilter(query, transporter) {
-  const names = parseNameList(transporter);
-  if (!names.length) return query;
-  const regexes = names.map((name) => new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i"));
-  const vehicles = await Vehicle.find({
-    $or: regexes.map((r) => ({ transporterName: r })),
-  }).select("_id").lean();
-  const vehicleIds = vehicles.map((v) => v._id);
-  const clauses = regexes.map((r) => ({ transporter: r }));
-  if (vehicleIds.length) clauses.unshift({ vehicleId: { $in: vehicleIds } });
-  return andQuery(query, { $or: clauses });
-}
-
-async function buildAdminTripQuery(reqQuery = {}) {
   const {
+    page = 1,
+    limit = 20,
     search = "",
     tripState = "",
     type = "",
@@ -4744,190 +4643,54 @@ async function buildAdminTripQuery(reqQuery = {}) {
     materialType = "",
     purpose = "",
     location = "",
-    customer = "",
-    transporter = "",
-    from = "",
-    to = "",
-  } = reqQuery;
+  } = req.query;
 
   const query = {};
   if (tripState) query.tripState = tripState;
-  applyTypeFilter(query, type);
+  if (type === "intra_plant") {
+    query.isIntraPlant = true;
+  } else if (type) {
+    query.type = type;
+    query.isIntraPlant = { $ne: true };
+  }
   if (materialType) {
-    andQuery(query, {
-      $or: [
-        { "materials.name": materialType },
-        { materialType },
-      ],
-    });
+    query.$and = query.$and || [];
+    query.$and.push({ $or: [{ materialType }, { "materials.name": materialType }] });
   }
   if (purpose) query.purpose = purpose;
   if (location) query.location = location;
-  applyFactoryFilter(query, factoryId);
-  applyCustomerFilter(query, customer);
-  await applyTransporterFilter(query, transporter);
-  applyDateFilter(query, from, to);
+  if (factoryId) {
+    query.$or = [
+      { sourceFactoryId: factoryId },
+      { destinationFactoryId: factoryId },
+      { currentFactoryId: factoryId },
+    ];
+  }
 
-  if (String(search).trim()) {
-    const regex = new RegExp(escapeRegex(String(search).trim()), "i");
+  if (search.trim()) {
+    const regex = new RegExp(search.trim(), "i");
     const [matchedVehicles, matchedDrivers] = await Promise.all([
-      Vehicle.find({
-        $or: [{ vehicleNumber: regex }, { transporterName: regex }],
-      }).select("_id").lean(),
-      Driver.find({
-        $or: [{ driverName: regex }, { name: regex }],
-      }).select("_id").lean(),
+      Vehicle.find({ vehicleNumber: regex }).select("_id").lean(),
+      Driver.find({ name: regex }).select("_id").lean(),
     ]);
-    andQuery(query, {
-      $or: [
-        { vehicleNumber: regex },
-        { driverName: regex },
-        { invoiceNo: regex },
-        { supplier: regex },
-        { customer: regex },
-        { transporter: regex },
-        { material: regex },
-        { "materials.customer": regex },
-        { "materials.supplier": regex },
-        { "materials.invoiceNo": regex },
-        { externalDestination: regex },
-        ...(matchedVehicles.length ? [{ vehicleId: { $in: matchedVehicles.map((v) => v._id) } }] : []),
-        ...(matchedDrivers.length ? [{ driverId: { $in: matchedDrivers.map((d) => d._id) } }] : []),
-      ],
-    });
-  }
-
-  return query;
-}
-
-function buildExportOptionMatch(reqQuery = {}) {
-  const { factoryId = "", type = "", purpose = "", from = "", to = "", transporter = "", customer = "" } = reqQuery;
-  const match = { tripState: { $ne: "CANCELLED" } };
-  applyTypeFilter(match, type);
-  if (purpose) match.purpose = purpose;
-  applyFactoryFilter(match, factoryId);
-  applyCustomerFilter(match, customer);
-  applyDateFilter(match, from, to);
-  return { match, transporter };
-}
-
-export const getAdminTripCustomers = asyncHandler(async (req, res) => {
-  await requireSystemAdmin(req);
-
-  const { match, transporter } = buildExportOptionMatch(req.query);
-  await applyTransporterFilter(match, transporter);
-
-  const trips = await Trip.find(match)
-    .select("materials.customer externalDestination")
-    .limit(30000)
-    .lean();
-
-  const counts = new Map();
-  for (const trip of trips) {
-    const names = new Set();
-    for (const mat of trip.materials || []) {
-      const name = normalizeCustomerName(mat?.customer);
-      if (name) names.add(name);
-    }
-    const external = normalizeCustomerName(trip.externalDestination);
-    if (external) names.add(external);
-    for (const name of names) {
-      counts.set(name, (counts.get(name) || 0) + 1);
+    const searchOr = [
+      { vehicleNumber: regex },
+      { driverName: regex },
+      { invoiceNo: regex },
+      { supplier: regex },
+      { customer: regex },
+      { transporter: regex },
+      { material: regex },
+      ...(matchedVehicles.length ? [{ vehicleId: { $in: matchedVehicles.map((v) => v._id) } }] : []),
+      ...(matchedDrivers.length ? [{ driverId: { $in: matchedDrivers.map((d) => d._id) } }] : []),
+    ];
+    if (query.$or) {
+      query.$and = [{ $or: query.$or }, { $or: searchOr }];
+      delete query.$or;
+    } else {
+      query.$or = searchOr;
     }
   }
-
-  const customers = [...counts.entries()]
-    .map(([name, tripsCount]) => ({ name, trips: tripsCount }))
-    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
-    .slice(0, 500);
-
-  return res.status(200).json({
-    success: true,
-    matchedTrips: trips.length,
-    customers,
-  });
-});
-
-export const getAdminTripTransporters = asyncHandler(async (req, res) => {
-  await requireSystemAdmin(req);
-
-  const { match } = buildExportOptionMatch({ ...req.query, transporter: "" });
-
-  const trips = await Trip.find(match)
-    .select("vehicleId transporter")
-    .populate("vehicleId", "transporterName")
-    .limit(30000)
-    .lean();
-
-  const counts = new Map();
-  for (const trip of trips) {
-    const name = normalizeCustomerName(trip.vehicleId?.transporterName || trip.transporter);
-    if (!name) continue;
-    const key = name.toLowerCase();
-    const prev = counts.get(key) || { name, trips: 0 };
-    prev.trips += 1;
-    counts.set(key, prev);
-  }
-
-  const transporters = [...counts.values()]
-    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
-    .slice(0, 500);
-
-  return res.status(200).json({
-    success: true,
-    matchedTrips: trips.length,
-    transporters,
-  });
-});
-
-function fmtExcelDate(d) {
-  if (!d) return "";
-  const x = new Date(d);
-  if (Number.isNaN(x.getTime())) return "";
-  // Always render in IST so Excel matches plant-day filters
-  return x.toLocaleString("en-GB", {
-    timeZone: APP_TZ,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).replace(",", "");
-}
-
-function tripCustomersList(t) {
-  const names = [];
-  const seen = new Set();
-  for (const mat of t.materials || []) {
-    const name = normalizeCustomerName(mat?.customer);
-    if (!name) continue;
-    const key = name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(name);
-  }
-  const external = normalizeCustomerName(t.externalDestination);
-  if (external) {
-    const key = external.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      names.push(external);
-    }
-  }
-  const top = normalizeCustomerName(t.customer);
-  if (top) {
-    const key = top.toLowerCase();
-    if (!seen.has(key)) names.push(top);
-  }
-  return names;
-}
-
-export const getAdminAllTrips = asyncHandler(async (req, res) => {
-  await requireSystemAdmin(req);
-
-  const { page = 1, limit = 20 } = req.query;
-  const query = await buildAdminTripQuery(req.query);
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
@@ -4957,229 +4720,6 @@ export const getAdminAllTrips = asyncHandler(async (req, res) => {
       totalPages: Math.ceil(total / limitNum),
     },
   });
-});
-
-export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
-  await requireSystemAdmin(req);
-
-  const query = await buildAdminTripQuery(req.query);
-  // Business export: hide cancelled unless explicitly filtered
-  if (!req.query.tripState) {
-    andQuery(query, { tripState: { $ne: "CANCELLED" } });
-  }
-
-  const total = await Trip.countDocuments(query);
-  if (!total) {
-    return res.status(404).json({ success: false, message: "No trips found for these filters." });
-  }
-
-  let plantName = "";
-  if (req.query.factoryId && mongoose.Types.ObjectId.isValid(req.query.factoryId)) {
-    const Factory = mongoose.model("Factory");
-    const plantDoc = await Factory.findById(req.query.factoryId).select("name location").lean();
-    plantName = plantDoc?.name || plantDoc?.location || "";
-  }
-
-  const MAX_ROWS = 15000;
-  const trips = await Trip.find(query)
-    .populate("sourceFactoryId", "name location")
-    .populate("destinationFactoryId", "name location")
-    .populate("currentFactoryId", "name location")
-    .populate("vehicleId", "vehicleNumber transporterName typeOfVehicle type")
-    .populate("driverId", "driverName driverContact name contactNumber")
-    .sort({ startedAt: -1, createdAt: -1 })
-    .limit(MAX_ROWS)
-    .lean();
-
-  const wb = new ExcelJS.Workbook();
-  wb.creator = "VEMS";
-  wb.created = new Date();
-
-  const vehicleTripCounts = new Map();
-  const customerTripCounts = new Map();
-  const transporterTripCounts = new Map();
-  for (const t of trips) {
-    const vNo = t.vehicleId?.vehicleNumber || t.vehicleNumber;
-    if (vNo) vehicleTripCounts.set(vNo, (vehicleTripCounts.get(vNo) || 0) + 1);
-    const transporterName = normalizeCustomerName(t.vehicleId?.transporterName || t.transporter);
-    if (transporterName) {
-      const key = transporterName.toLowerCase();
-      const prev = transporterTripCounts.get(key) || { name: transporterName, trips: 0 };
-      prev.trips += 1;
-      transporterTripCounts.set(key, prev);
-    }
-    for (const name of tripCustomersList(t)) {
-      const key = name.toLowerCase();
-      const prev = customerTripCounts.get(key) || { name, trips: 0 };
-      prev.trips += 1;
-      customerTripCounts.set(key, prev);
-    }
-  }
-
-  const summary = wb.addWorksheet("Summary");
-  summary.columns = [
-    { header: "Metric", key: "metric", width: 36 },
-    { header: "Value", key: "value", width: 48 },
-  ];
-  summary.addRows([
-    { metric: "Exported at (IST)", value: fmtExcelDate(new Date()) },
-    { metric: "Filters · Search", value: req.query.search || "—" },
-    { metric: "Filters · Trip State", value: req.query.tripState || "All (excl. CANCELLED)" },
-    { metric: "Filters · Trip Type", value: req.query.type || "All" },
-    { metric: "Filters · Material", value: req.query.materialType || "All" },
-    { metric: "Filters · Purpose", value: req.query.purpose || "All" },
-    { metric: "Filters · Plant", value: plantName || req.query.factoryId || "All" },
-    {
-      metric: "Filters · Transporter",
-      value: parseNameList(req.query.transporter).join(", ") || "All",
-    },
-    {
-      metric: "Filters · Customer",
-      value: parseNameList(req.query.customer).join(", ") || "All",
-    },
-    { metric: "Filters · From (IST)", value: req.query.from || "—" },
-    { metric: "Filters · To (IST)", value: req.query.to || "—" },
-    { metric: "Filters · Location", value: req.query.location || "All" },
-    { metric: "Total trips exported", value: trips.length },
-    { metric: "Unique vehicles", value: vehicleTripCounts.size },
-    { metric: "Unique transporters", value: transporterTripCounts.size },
-    { metric: "Unique customers", value: customerTripCounts.size },
-    ...(total > MAX_ROWS
-      ? [{ metric: "Note", value: `Matched ${total} trips; export capped at ${MAX_ROWS}` }]
-      : []),
-  ]);
-  summary.getRow(1).font = { bold: true };
-
-  const sheet = wb.addWorksheet("Trips");
-  sheet.columns = [
-    { header: "S.No", key: "sno", width: 8 },
-    { header: "Vehicle Number", key: "vehicleNumber", width: 16 },
-    { header: "Ownership", key: "ownership", width: 12 },
-    { header: "Vehicle Type", key: "vehicleType", width: 14 },
-    { header: "Transporter", key: "transporter", width: 22 },
-    { header: "Trip Type", key: "tripType", width: 18 },
-    { header: "Trip State", key: "tripState", width: 12 },
-    { header: "Purpose", key: "purpose", width: 12 },
-    { header: "Material Type", key: "materialType", width: 14 },
-    { header: "Material", key: "material", width: 22 },
-    { header: "Quantity", key: "quantity", width: 10 },
-    { header: "Supplier", key: "supplier", width: 22 },
-    { header: "Customer", key: "customer", width: 28 },
-    { header: "Invoice No", key: "invoiceNo", width: 16 },
-    { header: "Invoice Amount", key: "invoiceAmount", width: 14 },
-    { header: "Source Plant", key: "source", width: 20 },
-    { header: "Destination Plant", key: "destination", width: 24 },
-    { header: "Current Plant", key: "current", width: 18 },
-    { header: "Driver", key: "driver", width: 18 },
-    { header: "Driver Phone", key: "driverPhone", width: 14 },
-    { header: "Location", key: "location", width: 16 },
-    { header: "Status", key: "status", width: 14 },
-    { header: "Load Status", key: "loadStatus", width: 12 },
-    { header: "Started At (IST)", key: "startedAt", width: 18 },
-    { header: "Checked In At (IST)", key: "checkedInAt", width: 18 },
-    { header: "Completed At (IST)", key: "completedAt", width: 18 },
-    { header: "Trip ID", key: "tripId", width: 26 },
-  ];
-
-  trips.forEach((t, i) => {
-    const mat = t.materials?.[0] || {};
-    const customers = tripCustomersList(t);
-    sheet.addRow({
-      sno: i + 1,
-      vehicleNumber: t.vehicleId?.vehicleNumber || t.vehicleNumber || "—",
-      ownership: t.vehicleId?.type || "",
-      vehicleType: t.vehicleId?.typeOfVehicle || "",
-      transporter: t.vehicleId?.transporterName || t.transporter || "",
-      tripType: t.isIntraPlant ? "intra_plant" : t.type || "",
-      tripState: t.tripState || "",
-      purpose: t.purpose || "",
-      materialType: mat.name || t.materialType || "",
-      material: mat.material || t.material || "",
-      quantity: mat.quantity ?? t.quantity ?? "",
-      supplier: mat.supplier || t.supplier || t.externalSource || "",
-      customer: customers.join(", ") || "",
-      invoiceNo: mat.invoiceNo || t.invoiceNo || "",
-      invoiceAmount: mat.invoiceAmount ?? t.invoiceAmount ?? "",
-      source: t.sourceFactoryId?.name || t.externalSource || "",
-      destination: t.destinationFactoryId?.name || t.externalDestination || "",
-      current: t.currentFactoryId?.name || "",
-      driver: t.driverId?.driverName || t.driverId?.name || t.driverName || "",
-      driverPhone: t.driverId?.driverContact || t.driverId?.contactNumber || t.driverContact || "",
-      location: t.location || "",
-      status: t.status || "",
-      loadStatus: t.loadStatus || "",
-      startedAt: fmtExcelDate(t.startedAt || t.createdAt),
-      checkedInAt: fmtExcelDate(t.checkedInAt),
-      completedAt: fmtExcelDate(t.completedAt),
-      tripId: String(t._id),
-    });
-  });
-  sheet.getRow(1).font = { bold: true };
-
-  const vehiclesSheet = wb.addWorksheet("Unique Vehicles");
-  vehiclesSheet.columns = [
-    { header: "S.No", key: "sno", width: 8 },
-    { header: "Vehicle Number", key: "vehicleNumber", width: 18 },
-    { header: "Trip Count", key: "trips", width: 12 },
-  ];
-  [...vehicleTripCounts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .forEach(([vehicleNumber, tripCount], i) => {
-      vehiclesSheet.addRow({ sno: i + 1, vehicleNumber, trips: tripCount });
-    });
-  vehiclesSheet.getRow(1).font = { bold: true };
-
-  const transportersSheet = wb.addWorksheet("Transporters");
-  transportersSheet.columns = [
-    { header: "S.No", key: "sno", width: 8 },
-    { header: "Transporter", key: "transporter", width: 36 },
-    { header: "Trip Count", key: "trips", width: 12 },
-  ];
-  [...transporterTripCounts.values()]
-    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
-    .forEach((row, i) => {
-      transportersSheet.addRow({ sno: i + 1, transporter: row.name, trips: row.trips });
-    });
-  transportersSheet.getRow(1).font = { bold: true };
-
-  const customersSheet = wb.addWorksheet("Customers");
-  customersSheet.columns = [
-    { header: "S.No", key: "sno", width: 8 },
-    { header: "Customer", key: "customer", width: 36 },
-    { header: "Trip Count", key: "trips", width: 12 },
-  ];
-  [...customerTripCounts.values()]
-    .sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
-    .forEach((row, i) => {
-      customersSheet.addRow({ sno: i + 1, customer: row.name, trips: row.trips });
-    });
-  customersSheet.getRow(1).font = { bold: true };
-
-  const stamp = ymdIST(new Date());
-  const plantSlug = slug(plantName || req.query.factoryId || "all-plants") || "plant";
-  const selectedTransporters = parseNameList(req.query.transporter);
-  const selectedCustomers = parseNameList(req.query.customer);
-  const transporterSlug =
-    slug(
-      selectedTransporters.length
-        ? selectedTransporters.length === 1
-          ? selectedTransporters[0]
-          : `${selectedTransporters.length}-transporters`
-        : "all-transporters"
-    ) || "transporters";
-  const custSlug =
-    slug(
-      selectedCustomers.length
-        ? selectedCustomers.length === 1
-          ? selectedCustomers[0]
-          : `${selectedCustomers.length}-customers`
-        : "all-customers"
-    ) || "customers";
-  const filename = `${plantSlug}-${transporterSlug}-${custSlug}-${req.query.from || stamp}.xlsx`;
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  await wb.xlsx.write(res);
-  res.end();
 });
 
 export const adminUpdateTrip = asyncHandler(async (req, res) => {
