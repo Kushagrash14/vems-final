@@ -381,6 +381,11 @@ export default function AdminNavbar({vehicleNumber = "", refetchDashboard, onSha
     const canPickLocation = user?.isSystemAdmin || user?.role === "executive";
     setLocation(canPickLocation ? DEFAULT_LOCATION : user?.location);
   }, [user, setLocation]);
+    if (!location) {
+      const canPickLocation = user?.isSystemAdmin || user?.role === "executive";
+      setLocation(canPickLocation ? DEFAULT_LOCATION : user?.location);
+    }
+  }, [location, user?.isSystemAdmin, user?.role, user?.location, setLocation]);
 
   useEffect(() => {
     if (!dateRange) {
