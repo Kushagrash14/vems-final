@@ -4690,26 +4690,47 @@ function applyTypeFilter(query, type) {
   return query;
 }
 
+function parseNameList(value) {
+  const raw = Array.isArray(value)
+    ? value.flatMap((v) => String(v || "").split(","))
+    : String(value || "").split(",");
+  const names = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const name = normalizeCustomerName(item);
+    if (!name || name.toLowerCase() === "all") continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+  }
+  return names;
+}
+
 function applyCustomerFilter(query, customer) {
-  const customerName = normalizeCustomerName(customer);
-  if (!customerName || customerName.toLowerCase() === "all") return query;
-  const custRegex = new RegExp(`^\\s*${escapeRegex(customerName)}\\s*$`, "i");
-  return andQuery(query, {
-    $or: [
+  const names = parseNameList(customer);
+  if (!names.length) return query;
+  const orClauses = [];
+  for (const name of names) {
+    const custRegex = new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i");
+    orClauses.push(
       { "materials.customer": custRegex },
       { externalDestination: custRegex },
-      { customer: custRegex },
-    ],
-  });
+      { customer: custRegex }
+    );
+  }
+  return andQuery(query, { $or: orClauses });
 }
 
 async function applyTransporterFilter(query, transporter) {
-  const name = normalizeCustomerName(transporter);
-  if (!name || name.toLowerCase() === "all") return query;
-  const tRegex = new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i");
-  const vehicles = await Vehicle.find({ transporterName: tRegex }).select("_id").lean();
+  const names = parseNameList(transporter);
+  if (!names.length) return query;
+  const regexes = names.map((name) => new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i"));
+  const vehicles = await Vehicle.find({
+    $or: regexes.map((r) => ({ transporterName: r })),
+  }).select("_id").lean();
   const vehicleIds = vehicles.map((v) => v._id);
-  const clauses = [{ transporter: tRegex }];
+  const clauses = regexes.map((r) => ({ transporter: r }));
   if (vehicleIds.length) clauses.unshift({ vehicleId: { $in: vehicleIds } });
   return andQuery(query, { $or: clauses });
 }
@@ -5008,8 +5029,14 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
     { metric: "Filters · Material", value: req.query.materialType || "All" },
     { metric: "Filters · Purpose", value: req.query.purpose || "All" },
     { metric: "Filters · Plant", value: plantName || req.query.factoryId || "All" },
-    { metric: "Filters · Transporter", value: req.query.transporter || "All" },
-    { metric: "Filters · Customer", value: req.query.customer || "All" },
+    {
+      metric: "Filters · Transporter",
+      value: parseNameList(req.query.transporter).join(", ") || "All",
+    },
+    {
+      metric: "Filters · Customer",
+      value: parseNameList(req.query.customer).join(", ") || "All",
+    },
     { metric: "Filters · From (IST)", value: req.query.from || "—" },
     { metric: "Filters · To (IST)", value: req.query.to || "—" },
     { metric: "Filters · Location", value: req.query.location || "All" },
@@ -5130,8 +5157,24 @@ export const exportAdminTripsExcel = asyncHandler(async (req, res) => {
 
   const stamp = ymdIST(new Date());
   const plantSlug = slug(plantName || req.query.factoryId || "all-plants") || "plant";
-  const transporterSlug = slug(req.query.transporter || "all-transporters") || "transporters";
-  const custSlug = slug(req.query.customer || "all-customers") || "customers";
+  const selectedTransporters = parseNameList(req.query.transporter);
+  const selectedCustomers = parseNameList(req.query.customer);
+  const transporterSlug =
+    slug(
+      selectedTransporters.length
+        ? selectedTransporters.length === 1
+          ? selectedTransporters[0]
+          : `${selectedTransporters.length}-transporters`
+        : "all-transporters"
+    ) || "transporters";
+  const custSlug =
+    slug(
+      selectedCustomers.length
+        ? selectedCustomers.length === 1
+          ? selectedCustomers[0]
+          : `${selectedCustomers.length}-customers`
+        : "all-customers"
+    ) || "customers";
   const filename = `${plantSlug}-${transporterSlug}-${custSlug}-${req.query.from || stamp}.xlsx`;
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
