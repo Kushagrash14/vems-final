@@ -11,9 +11,6 @@ import {
     dispatchVehicle,
     // SYSTEM ADMIN CONTROLLERS
     getAdminAllTrips,
-    getAdminTripCustomers,
-    getAdminTripTransporters,
-    exportAdminTripsExcel,
     adminUpdateTrip,
     adminDeleteTrip,
 } from "../controllers/trip.contollers.js";
@@ -66,9 +63,6 @@ router.get("/trip/download", getDownloadTrips);
 
 // ----------- System Admin: All Trips Management -----------
 router.get("/admin/trips", getAdminAllTrips);
-router.get("/admin/trips/customers", getAdminTripCustomers);
-router.get("/admin/trips/transporters", getAdminTripTransporters);
-router.get("/admin/trips/export", exportAdminTripsExcel);
 router.patch("/admin/trips/:tripId", adminUpdateTrip);
 router.delete("/admin/trips/:tripId", adminDeleteTrip);
 
