@@ -40,6 +40,20 @@ export const createUser = async (req, res) => {
 
 const otpStore = new Map();
 
+/** Accounts that stay logged in longer (JWT + cookie). */
+const LONG_SESSION_EMAILS = new Set(["verify.software2040@pgel.in"]);
+const LONG_SESSION_DAYS = 30;
+const DEFAULT_SESSION_MS = 24 * 60 * 60 * 1000;
+const LONG_SESSION_MS = LONG_SESSION_DAYS * 24 * 60 * 60 * 1000;
+
+function sessionExpiryForEmail(email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (LONG_SESSION_EMAILS.has(normalized)) {
+    return { expiresIn: `${LONG_SESSION_DAYS}d`, maxAge: LONG_SESSION_MS };
+  }
+  return { expiresIn: "1d", maxAge: DEFAULT_SESSION_MS };
+}
+
 // ─────────────────────────────────────────
 // STEP 1: Validate credentials → send OTP
 // POST /auth/login
@@ -145,11 +159,12 @@ export const verifyOtp = async (req, res) => {
       });
     }
 
-    // Issue JWT
+    // Issue JWT (default 1 day; allowlisted emails get longer session)
+    const { expiresIn, maxAge } = sessionExpiryForEmail(user?.email || emailInLower);
     const token = jwt.sign(
       { id: user?._id },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" }
+      { expiresIn }
     );
 
     const isProduction = process.env.SERVER_ENV === "production";
@@ -166,7 +181,7 @@ export const verifyOtp = async (req, res) => {
 
     res.cookie("token", token, {
       ...cookieOpts,
-      maxAge: 24 * 60 * 60 * 1000,
+      maxAge,
     });
 
 
