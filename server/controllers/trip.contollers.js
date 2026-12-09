@@ -4380,6 +4380,8 @@ export const getDownloadTrips = async (req, res) => {
     let totalSegments = 0;
     const vehicleMap = {};
     const driverMap  = {};
+    const dateMap    = {};
+    const routeMap   = {};
 
     /* ════════════════════════════════════════════════════════════
        MAIN LOOP — trips → segments → materials / events
@@ -4450,6 +4452,19 @@ export const getDownloadTrips = async (req, res) => {
         // name on both sides.
         const srcFactoryLabel = placeLabel(srcFactory, seg.externalSource);
         const dstFactoryLabel = placeLabel(dstFactory, seg.externalDestination);
+
+        const isInternalLeg = seg.triptype === "INTERNAL";
+        const dateKey = fmtDate(trip.startedAt || trip.createdAt) || "Unknown";
+        dateMap[dateKey] = dateMap[dateKey] || { internal: 0, external: 0, total: 0 };
+        dateMap[dateKey].total++;
+        if (isInternalLeg) dateMap[dateKey].internal++;
+        else dateMap[dateKey].external++;
+
+        const routeKey = `${srcFactoryLabel || "Unknown"} → ${dstFactoryLabel || "Unknown"}`;
+        routeMap[routeKey] = routeMap[routeKey] || { internal: 0, external: 0, total: 0 };
+        routeMap[routeKey].total++;
+        if (isInternalLeg) routeMap[routeKey].internal++;
+        else routeMap[routeKey].external++;
 
         let materials;
         if (seg._synthetic) {
@@ -4553,6 +4568,7 @@ export const getDownloadTrips = async (req, res) => {
     wsLog.autoFilter    = { from: { row: 1, column: 1 }, to: { row: 1, column: wsLog.columns.length } };
 
     /* ── Summary ── */
+    wsSummary.columns = [{ width: 36 }, { width: 16 }, { width: 16 }, { width: 16 }];
     const addSummaryKV = (label, value, bold = false) => {
       const r = wsSummary.addRow([label, value]);
       if (bold) {
@@ -4572,6 +4588,24 @@ export const getDownloadTrips = async (req, res) => {
     wsSummary.addRow([]);
     addSummaryKV("Total Trip Documents", trips.length,  true);
     addSummaryKV("Total Segments",       totalSegments, true);
+    wsSummary.addRow([]);
+
+    const dtHeader = wsSummary.addRow(["Date", "Internal", "External", "Total"]);
+    styleHeader(dtHeader, COLORS.colHeaderBg, COLORS.colHeaderFg);
+    Object.entries(dateMap).forEach(([dt, d]) => {
+      const r = wsSummary.addRow([dt, d.internal, d.external, d.total]);
+      r.eachCell((c) => styleData(c, COLORS.white));
+    });
+    wsSummary.addRow([]);
+
+    const rtHeader = wsSummary.addRow(["Source → Destination", "Internal", "External", "Total"]);
+    styleHeader(rtHeader, COLORS.colHeaderBg, COLORS.colHeaderFg);
+    Object.entries(routeMap)
+      .sort((a, b) => b[1].total - a[1].total)
+      .forEach(([rt, d]) => {
+        const r = wsSummary.addRow([rt, d.internal, d.external, d.total]);
+        r.eachCell((c) => styleData(c, COLORS.white));
+      });
     wsSummary.addRow([]);
 
     const vHeader = wsSummary.addRow(["Vehicle No.", "Trip Documents", "Segments"]);
