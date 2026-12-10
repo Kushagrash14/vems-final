@@ -1,4 +1,4 @@
-import api from "../services/API/Api/api";
+import api from "../../services/API/Api/api";
 
 /**
  * Merge DB-stored customers/suppliers into a base hardcoded list ({ v, l, type? }).
