@@ -1,5 +1,6 @@
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useState, useMemo } from "react";
 import { Modal, Popconfirm, message } from "antd";
+import { fetchCustomCustomers, mergeDropdownList } from "../../utils/customersApi";
 import {
   ArrowRightLeft,
   Factory,
@@ -262,16 +263,26 @@ export default function ChangeRouteModal({
   const [sites, setSites] = useState([]);
   const [blocks, setBlocks] = useState([]);
   const [searchText, setSearchText] = useState("");
-  const [filteredCustomers, setFilteredCustomers] = useState([...CUSTOMER, ...SUPPLIERS]);
+  const [customCustomers, setCustomCustomers] = useState([]);
+  const customers = useMemo(
+    () => mergeDropdownList([...CUSTOMER, ...SUPPLIERS], customCustomers),
+    [customCustomers]
+  );
+  const [filteredCustomers, setFilteredCustomers] = useState(() =>
+    mergeDropdownList([...CUSTOMER, ...SUPPLIERS], [])
+  );
   const { user } = useUser();
   const userBlockId = String(user?.blockId?._id || user?.blockId || "");
   const userSiteId  = String(user?.siteId?._id || user?.siteId || "");
-  const customers = [...CUSTOMER, ...SUPPLIERS].sort((a, b) => a.l.localeCompare(b.l));
 
-  
+  useEffect(() => {
+    if (!open) return;
+    fetchCustomCustomers().then(setCustomCustomers);
+  }, [open]);
+
     const handleFilterCustomers = (value) => {
       setSearchText(value);
-      const regex = new RegExp(value, "i"); // case-insensitive
+      const regex = new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"); // case-insensitive
       const custs = customers.filter(c => regex.test(c.l));
       setFilteredCustomers(custs);
     };
@@ -283,7 +294,7 @@ export default function ChangeRouteModal({
 
     useEffect(() => {
       handleFilterCustomers(searchText);
-    }, [searchText]);
+    }, [searchText, customers]);
 
     const [currentFactory, setCurrentFactory] = useState(null);
 

@@ -66,6 +66,7 @@ const getNavItems = (user) => {
       ],
     },
     { id: "vehicles", label: "Vehicles", icon: <CarOutlined /> },
+    { id: "manageCustomers", label: "Manage Customers", icon: <ShopOutlined /> },
     ...(user?.isSystemAdmin
       ? [{ id: "manageTrips", label: "Manage Trips", icon: <CarOutlined /> }]
       : []),

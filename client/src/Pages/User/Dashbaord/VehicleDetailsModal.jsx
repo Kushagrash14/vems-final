@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import api from "../../../../services/API/Api/api";
+import { fetchCustomCustomers, mergeDropdownList } from "../../../utils/customersApi";
 import { message, Popconfirm  } from "antd";
 import ChangeRouteModal, {useChangeRouteModal} from "../../../components/Change-Route-Modal/ChangeRouteModal"; 
 import {
@@ -496,7 +497,14 @@ function WorkflowActions({ vehicle, factory, onAction, userFactoryId, userRole }
   const [cancelLoading, setCancelLoading] = useState(false);
   // const [isLoadMaterialAndNewTrip, setisLoadMaterialAndNewTrip] = useState(false);
   const {user} = useUser();
-  const customers = [...CUSTOMER, ...SUPPLIERS]
+  const [customCustomers, setCustomCustomers] = useState([]);
+  useEffect(() => {
+    fetchCustomCustomers().then(setCustomCustomers);
+  }, []);
+  const customers = useMemo(
+    () => mergeDropdownList([...CUSTOMER, ...SUPPLIERS], customCustomers),
+    [customCustomers]
+  );
 
   const DEFAULT_TRIP_INTERNAL = {
     materialType: null,

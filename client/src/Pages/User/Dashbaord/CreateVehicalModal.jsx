@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import api from "../../../../services/API/Api/api";
+import { fetchCustomCustomers, mergeDropdownList } from "../../../utils/customersApi";
 import {
   Modal, Form, Input, Select, AutoComplete, Switch,
   Button, Tag, Alert, DatePicker, Row, Col, Space,
@@ -316,6 +317,24 @@ function ModeSwitcher({ active, setActive, showExternal, hasDraft }) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdit = null }) {
+  const [customCustomers, setCustomCustomers] = useState([]);
+  useEffect(() => {
+    if (!open) return;
+    fetchCustomCustomers().then(setCustomCustomers);
+  }, [open]);
+
+  const customerOpts = useMemo(
+    () => mergeDropdownList(CUSTOMER, customCustomers, "customer").map((c) => ({ value: c.v, label: c.l })),
+    [customCustomers]
+  );
+  const supplierOpts = useMemo(
+    () => mergeDropdownList(SUPPLIERS, customCustomers, "supplier").map((s) => ({ value: s.v, label: s.l })),
+    [customCustomers]
+  );
+  const allSourceOpts = useMemo(
+    () => mergeDropdownList([...CUSTOMER, ...SUPPLIERS], customCustomers).map((o) => ({ value: o.v, label: o.l })),
+    [customCustomers]
+  );
   const isEditMode = !!tripToEdit;
   const { user } = useUser();
   const isIsIntraPlant = user.factory?.isIntraMovementAllowed || false;
@@ -904,7 +923,7 @@ const factoryFilterOption = (input, option) => {
         <Row gutter={10}>
           <Col xs={24} sm={8}>
             <Form.Item  layout="vertical" label={lbl("Supplier", true)} validateStatus={errors.supplier ? "error" : undefined} help={errors.supplier} style={{ marginBottom: 11 }}>
-              <Select mode="tags" showSearch style={{ width: "100%" }} placeholder="Search or enter supplier" value={form.supplier ? [form.supplier] : []} onChange={(value) => onChange("supplier", value[0] || "")} options={SUPPLIER_OPTS} />
+              <Select mode="tags" showSearch style={{ width: "100%" }} placeholder="Search or enter supplier" value={form.supplier ? [form.supplier] : []} onChange={(value) => onChange("supplier", value[0] || "")} options={supplierOpts} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={8}>{renderTextField(form, onChange, "material", "Material Name", { required: true, placeholder: "Enter material name" })}</Col>
@@ -920,7 +939,7 @@ const factoryFilterOption = (input, option) => {
     if (form.materialType === "FG") return (
       <>
         <Row gutter={10}>
-          <Col xs={24} sm={12}>{renderSelectField(form, onChange, "customer", "Customer", CUSTOMER_OPTS, true)}</Col>
+          <Col xs={24} sm={12}>{renderSelectField(form, onChange, "customer", "Customer", customerOpts, true)}</Col>
           <Col xs={24} sm={12}>{renderTextField(form, onChange, "invoiceNo", "Invoice Number", { placeholder: "Enter invoice number" })}</Col>
         </Row>
         <Row gutter={10}>
@@ -1037,7 +1056,7 @@ const factoryFilterOption = (input, option) => {
           <Col xs={24} sm={8}>
             <Form.Item layout="vertical" label={lbl("Source Factory", true)} validateStatus={errors.source ? "error" : undefined} help={errors.source} style={{ marginBottom: 11 }}>
               <AutoComplete
-                value={externalForm.source || ""} placeholder="Source Factory" options={ALL_SOURCE_OPTS} style={{ width: "100%" }}
+                value={externalForm.source || ""} placeholder="Source Factory" options={allSourceOpts} style={{ width: "100%" }}
                 filterOption={(inputValue, option) => option.label.toLowerCase().includes(inputValue.toLowerCase())}
                 onChange={(val) => setExternal("source", val)}
               />
