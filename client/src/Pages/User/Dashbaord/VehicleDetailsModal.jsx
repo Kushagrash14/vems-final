@@ -498,9 +498,6 @@ function WorkflowActions({ vehicle, factory, onAction, userFactoryId, userRole }
   // const [isLoadMaterialAndNewTrip, setisLoadMaterialAndNewTrip] = useState(false);
   const {user} = useUser();
   const [customCustomers, setCustomCustomers] = useState([]);
-  useEffect(() => {
-    fetchCustomCustomers().then(setCustomCustomers);
-  }, []);
   const customers = useMemo(
     () => mergeDropdownList([...CUSTOMER, ...SUPPLIERS], customCustomers),
     [customCustomers]
@@ -523,6 +520,11 @@ function WorkflowActions({ vehicle, factory, onAction, userFactoryId, userRole }
 
 
   const [openLoadModal, setOpenLoadModal] = useState(false);
+
+  // Refresh admin-added customers/suppliers every time Load / Dispatch / Store modal opens
+  useEffect(() => {
+    fetchCustomCustomers().then(setCustomCustomers);
+  }, [openLoadModal]);
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [tripInternal, setTripInternal] = useState(DEFAULT_TRIP_INTERNAL);
   const [shipmentType, setShipmentType] = useState("internal");
