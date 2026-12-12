@@ -1,6 +1,12 @@
 // ManageFactory.jsx — Factory table + Add/Edit factory
 import { useEffect, useState } from "react";
 import api from "../../../../../services/API/Api/api";
+import { DEFAULT_LOCATIONS, getStoredCustomLocations } from "./ManageLocations";
+
+const buildLocationOptions = () => {
+  const set = new Set([...DEFAULT_LOCATIONS, ...getStoredCustomLocations()]);
+  return Array.from(set).map((loc) => ({ value: loc, label: loc }));
+};
 import {
   Table, Tag, Button, Modal, Form, Input, Select, Card, Statistic,
   Popconfirm, Descriptions, message, Typography, Row, Col, Tooltip, Space, Switch,
@@ -93,7 +99,12 @@ function FactoryForm({ open, initial, onSave, onCancel, siteOptions }) {
           </Col>
           <Col span={12}>
             <Form.Item name="location" label="Location" rules={[{ required: true, message: "Required" }]}>
-              <Input placeholder="Nashik, Maharashtra" />
+              <Select
+                showSearch
+                placeholder="Select Location"
+                optionFilterProp="label"
+                options={buildLocationOptions()}
+              />
             </Form.Item>
           </Col>
           <Col span={12}>
