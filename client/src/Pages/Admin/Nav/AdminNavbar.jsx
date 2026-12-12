@@ -399,62 +399,17 @@ export default function AdminNavbar({vehicleNumber = "", refetchDashboard, onSha
     }
   }, [location, user?.isSystemAdmin, user?.role, user?.location, setLocation]);
 
-  const dynamicLocations = useMemo(() => {
-    const map = new Map(LOCATION_OPTIONS.map((o) => [o.value, o]));
-    (factories || []).forEach((f) => {
-      const loc = (f?.location || "").trim();
-      if (loc) {
-        const upper = loc.toUpperCase();
-        if (!map.has(upper)) {
-          const label = upper.charAt(0) + upper.slice(1).toLowerCase();
-          map.set(upper, { value: upper, label });
-        }
-      }
-    });
-    return Array.from(map.values());
-  }, [factories]);
-
   useEffect(() => {
     if (!dateRange) {
       setDateRange(DEFAULT_DATE_RANGE);
     }
   }, [dateRange, setDateRange]);
 
-  const dynamicLocations = useMemo(() => {
-    const map = new Map(LOCATION_OPTIONS.map((o) => [o.value, o]));
-    (factories || []).forEach((f) => {
-      const loc = (f?.location || "").trim();
-      if (loc) {
-        const upper = loc.toUpperCase();
-        if (!map.has(upper)) {
-          const label = upper.charAt(0) + upper.slice(1).toLowerCase();
-          map.set(upper, { value: upper, label });
-        }
-      }
-    });
-    return Array.from(map.values());
-  }, [factories]);
-
   useEffect(() => {
     if (dashboardRefetch) {
       dashboardRefetch();
     }
   }, [location, dateRange, factory]);
-
-  const dynamicLocations = useMemo(() => {
-    const map = new Map(LOCATION_OPTIONS.map((o) => [o.value, o]));
-    (factories || []).forEach((f) => {
-      const loc = (f?.location || "").trim();
-      if (loc) {
-        const upper = loc.toUpperCase();
-        if (!map.has(upper)) {
-          const label = upper.charAt(0) + upper.slice(1).toLowerCase();
-          map.set(upper, { value: upper, label });
-        }
-      }
-    });
-    return Array.from(map.values());
-  }, [factories]);
 
   useEffect(() => {
     const fetchFactories = async () => {
@@ -488,21 +443,6 @@ export default function AdminNavbar({vehicleNumber = "", refetchDashboard, onSha
     }
   }, [location]);
 
-
-  const dynamicLocations = useMemo(() => {
-    const map = new Map(LOCATION_OPTIONS.map((o) => [o.value, o]));
-    (factories || []).forEach((f) => {
-      const loc = (f?.location || "").trim();
-      if (loc) {
-        const upper = loc.toUpperCase();
-        if (!map.has(upper)) {
-          const label = upper.charAt(0) + upper.slice(1).toLowerCase();
-          map.set(upper, { value: upper, label });
-        }
-      }
-    });
-    return Array.from(map.values());
-  }, [factories]);
 
   useEffect(() => {
     const el = navbarRef.current;
