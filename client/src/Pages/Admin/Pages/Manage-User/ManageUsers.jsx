@@ -29,11 +29,28 @@ const workLocationOptions = [
   { value: "dispatchSite", label: "Dispatch Site"  },
 ];
 
-const locationOptions = [
-  { value: "supa",       label: "Supa, MH"  },
-  { value: "Bhiwadi",    label: "Bhiwadi, RJ"     },
-  { value: "Karoli", label: "Karoli, DL"  },
-];
+import { DEFAULT_LOCATIONS, getStoredCustomLocations } from "../Manage-Factories/ManageLocations";
+
+const getLocationOptions = (factories = []) => {
+  const map = new Map([
+    ["SUPA", { value: "supa", label: "Supa, MH" }],
+    ["BHIWADI", { value: "Bhiwadi", label: "Bhiwadi, RJ" }],
+    ["KAROLI", { value: "Karoli", label: "Karoli, DL" }],
+  ]);
+  [...DEFAULT_LOCATIONS, ...getStoredCustomLocations()].forEach((loc) => {
+    const upper = String(loc || "").trim().toUpperCase();
+    if (upper && !map.has(upper)) {
+      map.set(upper, { value: upper, label: upper });
+    }
+  });
+  (factories || []).forEach((f) => {
+    const upper = String(f?.location || "").trim().toUpperCase();
+    if (upper && !map.has(upper)) {
+      map.set(upper, { value: upper, label: upper });
+    }
+  });
+  return Array.from(map.values());
+};
 
 const roleOptions = [
   { value: "user",      label: "User (Gate / Store / Dispatch)" },
@@ -193,7 +210,7 @@ function CreateUserModal({ open, onClose, onSave, factories, isSystemAdmin }) {
           {needsDeskRole ? (
             <Col span={12}>
               <Form.Item label="Location" name="location">
-                <Select options={locationOptions} />
+                <Select options={getLocationOptions(factories)} />
               </Form.Item>
             </Col>
           ) : (
@@ -368,7 +385,7 @@ function EditUserModal({ user, onClose, onSave, factories, isSystemAdmin }) {
           {needsDeskRole ? (
             <Col span={12}>
               <Form.Item label="Location" name="location">
-                <Select options={locationOptions} />
+                <Select options={getLocationOptions(factories)} />
               </Form.Item>
             </Col>
           ) : (
