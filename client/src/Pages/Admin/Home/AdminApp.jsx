@@ -4,11 +4,11 @@ import ManageUsers from "../Pages/Manage-User/ManageUsers";
 import ManageFactory from "../Pages/Manage-Factories/ManageFactories";
 import ManageSite from "../Pages/Manage-Factories/ManageSite";
 import ManageBlock from "../Pages/Manage-Factories/ManageBlock";
+import ManageLocations from "../Pages/Manage-Factories/ManageLocations";
 
 import AdminLayout from "../../../components/Layouts/Layouts";
 import ManageVehicles from "../Pages/Manage-Vehicles/ManageVehicles";
 import ManageTrips from "../Pages/Manage-Trips/ManageTrips";
-import ManageCustomers from "../Pages/Manage-Customers/ManageCustomers";
 import Settings from "../Pages/Settings/Settings";
 import TripFinderPage from "../components/Cards/TripFinderPage.jsx";
 import VehiclePerformanceTable from "../components/Cards/VehiclePerformanceTable";
@@ -72,8 +72,8 @@ function PageContent({ page, ...props }) {
   if (page === "factory")         return isSystemAdmin ? <ManageFactory activePage="factory" /> : <PageUnavailable label="Access Denied" />;
   if (page === "site")            return isSystemAdmin? <ManageSite activePage="site" /> : <PageUnavailable label="Access Denied" />;
   if (page === "block")            return isSystemAdmin ? <ManageBlock activePage="block" /> : <PageUnavailable label="Access Denied" />;
+  if (page === "locations")        return isSystemAdmin ? <ManageLocations /> : <PageUnavailable label="Access Denied" />;
   if (page === "vehicles")        return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <ManageVehicles />;
-  if (page === "manageCustomers") return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <ManageCustomers />;
   if (page === "manageTrips")     return isSystemAdmin ? <ManageTrips /> : <PageUnavailable label="Access Denied" />;
   if (page === "settings")        return isExecutiveOnly ? <PageUnavailable label="Access Denied" /> : <Settings activePage="settings" />;
   return <AdminDashboard />;
