@@ -135,11 +135,11 @@ export default function AutoVehicleTrip() {
         }));
 
       if (!plants.length) {
-        message.warning("Kam se kam 1 plant select karo");
+        message.warning("Select at least 1 plant");
         return;
       }
       if (!recipients.some((r) => r.type === "to")) {
-        message.warning("Kam se kam 1 To email chahiye");
+        message.warning("Add at least 1 To email");
         return;
       }
 
@@ -309,8 +309,8 @@ export default function AutoVehicleTrip() {
               Auto Vehicle Trip
             </Title>
             <Text type="secondary">
-              Alag-alag mail sets banao: kaunse plants, kis sequence mein To / CC / BCC, aur kab auto
-              bhejna hai. Reason sirf wahi jahan data maujood hai — koi field force nahi.
+              Create separate mail sets: which plants, To / CC / BCC sequence, and when to auto-send.
+              Reason is filled only when data exists — no fields are invented.
             </Text>
           </Col>
           <Col>
@@ -333,7 +333,7 @@ export default function AutoVehicleTrip() {
           columns={columns}
           dataSource={configs}
           pagination={false}
-          locale={{ emptyText: "Abhi koi mail set nahi — New Mail Set se shuru karo" }}
+          locale={{ emptyText: "No mail sets yet — start with New Mail Set" }}
         />
       </Card>
 
