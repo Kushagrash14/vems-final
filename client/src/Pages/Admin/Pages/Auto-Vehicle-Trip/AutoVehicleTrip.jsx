@@ -25,14 +25,24 @@ import {
   EyeOutlined,
   EditOutlined,
   DeleteOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import api from "../../../../../services/API/Api/api";
 
 const { Title, Text } = Typography;
 
-const emptyRecipient = () => ({ email: "", name: "", type: "to", sortOrder: 0 });
-const emptyPlant = () => ({ factoryId: undefined, sectionTitle: "", sortOrder: 0 });
+const emptyRecipient = () => ({ email: "", name: "", type: "to" });
+const emptyPlant = () => ({ factoryId: undefined, sectionTitle: "" });
+
+const moveListItem = (list, from, to) => {
+  if (!Array.isArray(list) || to < 0 || to >= list.length || from === to) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+};
 
 export default function AutoVehicleTrip() {
   const [configs, setConfigs] = useState([]);
@@ -85,13 +95,19 @@ export default function AutoVehicleTrip() {
       scheduleHour: 9,
       scheduleMinute: 0,
       plants: [emptyPlant()],
-      recipients: [{ ...emptyRecipient(), type: "to", sortOrder: 0 }],
+      recipients: [{ ...emptyRecipient(), type: "to" }],
     });
     setModalOpen(true);
   };
 
   const openEdit = (record) => {
     setEditing(record);
+    const plantsSorted = [...(record.plants || [])].sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    );
+    const recipientsSorted = [...(record.recipients || [])].sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    );
     form.setFieldsValue({
       name: record.name,
       enabled: record.enabled !== false,
@@ -100,16 +116,14 @@ export default function AutoVehicleTrip() {
       signOffName: record.signOffName || "",
       scheduleHour: record.scheduleHour ?? 9,
       scheduleMinute: record.scheduleMinute ?? 0,
-      plants: (record.plants || []).map((p, i) => ({
-        factoryId: p.factoryId?._id || p.factoryId,
+      plants: plantsSorted.map((p) => ({
+        factoryId: String(p.factoryId?._id || p.factoryId || ""),
         sectionTitle: p.sectionTitle || "",
-        sortOrder: p.sortOrder ?? i,
       })),
-      recipients: (record.recipients || []).map((r, i) => ({
+      recipients: recipientsSorted.map((r) => ({
         email: r.email,
         name: r.name || "",
         type: r.type || "to",
-        sortOrder: r.sortOrder ?? i,
       })),
     });
     setModalOpen(true);
@@ -123,7 +137,7 @@ export default function AutoVehicleTrip() {
         .map((p, i) => ({
           factoryId: p.factoryId,
           sectionTitle: p.sectionTitle || "",
-          sortOrder: Number.isFinite(Number(p.sortOrder)) ? Number(p.sortOrder) : i,
+          sortOrder: i,
         }));
       const recipients = (values.recipients || [])
         .filter((r) => String(r?.email || "").trim())
@@ -131,7 +145,7 @@ export default function AutoVehicleTrip() {
           email: String(r.email).trim().toLowerCase(),
           name: r.name || "",
           type: r.type || "to",
-          sortOrder: Number.isFinite(Number(r.sortOrder)) ? Number(r.sortOrder) : i,
+          sortOrder: i,
         }));
 
       if (!plants.length) {
@@ -391,96 +405,118 @@ export default function AutoVehicleTrip() {
             <Input placeholder="e.g. Mahesh Mote" />
           </Form.Item>
 
-          <Divider orientation="left">Plants (mail sections)</Divider>
+          <Divider orientation="left">Plants in mail (top to bottom)</Divider>
+          <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>
+            List order is the mail section order. Use arrows to reorder.
+          </Text>
           <Form.List name="plants">
             {(fields, { add, remove }) => (
               <>
                 {fields.map((field, index) => (
-                  <Row key={field.key} gutter={8} align="middle" style={{ marginBottom: 8 }}>
-                    <Col xs={24} md={9}>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "factoryId"]}
-                        rules={[{ required: true, message: "Plant" }]}
-                        style={{ marginBottom: 0 }}
-                      >
-                        <Select
-                          showSearch
-                          optionFilterProp="label"
-                          placeholder="Select plant"
-                          options={factories}
-                          onChange={(val) => {
-                            const fac = factoryMap.get(val);
-                            const plants = form.getFieldValue("plants") || [];
-                            if (fac && !plants[index]?.sectionTitle) {
-                              plants[index] = {
-                                ...plants[index],
-                                factoryId: val,
-                                sectionTitle: `INTERUNIT VEHICLES DETAILS (${fac.name})`,
-                              };
-                              form.setFieldsValue({ plants: [...plants] });
-                            }
-                          }}
+                  <Card
+                    key={field.key}
+                    size="small"
+                    style={{ marginBottom: 10, background: "#fafafa" }}
+                    title={`Section ${index + 1}`}
+                    extra={
+                      <Space size={4}>
+                        <Button
+                          size="small"
+                          icon={<ArrowUpOutlined />}
+                          disabled={index === 0}
+                          onClick={() =>
+                            form.setFieldsValue({
+                              plants: moveListItem(form.getFieldValue("plants") || [], index, index - 1),
+                            })
+                          }
                         />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} md={9}>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "sectionTitle"]}
-                        style={{ marginBottom: 0 }}
-                      >
-                        <Input placeholder="Section title in mail" />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={12} md={3}>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "sortOrder"]}
-                        style={{ marginBottom: 0 }}
-                      >
-                        <InputNumber placeholder="Order" style={{ width: "100%" }} />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={12} md={3}>
-                      <Button danger block onClick={() => remove(field.name)}>
-                        Remove
-                      </Button>
-                    </Col>
-                  </Row>
+                        <Button
+                          size="small"
+                          icon={<ArrowDownOutlined />}
+                          disabled={index === fields.length - 1}
+                          onClick={() =>
+                            form.setFieldsValue({
+                              plants: moveListItem(form.getFieldValue("plants") || [], index, index + 1),
+                            })
+                          }
+                        />
+                        <Button size="small" danger onClick={() => remove(field.name)}>
+                          Remove
+                        </Button>
+                      </Space>
+                    }
+                  >
+                    <Form.Item
+                      {...field}
+                      name={[field.name, "factoryId"]}
+                      label="Plant"
+                      rules={[{ required: true, message: "Select a plant" }]}
+                      style={{ marginBottom: 8 }}
+                    >
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Select plant"
+                        options={factories}
+                        onChange={(val) => {
+                          const fac = factoryMap.get(val);
+                          const plants = [...(form.getFieldValue("plants") || [])];
+                          plants[index] = {
+                            ...plants[index],
+                            factoryId: val,
+                            sectionTitle: fac
+                              ? `INTERUNIT VEHICLES DETAILS (${fac.name})`
+                              : plants[index]?.sectionTitle || "",
+                          };
+                          form.setFieldsValue({ plants });
+                        }}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      {...field}
+                      name={[field.name, "sectionTitle"]}
+                      label="Mail heading"
+                      style={{ marginBottom: 0 }}
+                    >
+                      <Input placeholder="Heading shown above this plant table in the email" />
+                    </Form.Item>
+                  </Card>
                 ))}
                 <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add(emptyPlant())}>
-                  Add Plant Section
+                  Add Plant
                 </Button>
               </>
             )}
           </Form.List>
 
-          <Divider orientation="left">Recipients (To / CC / BCC sequence)</Divider>
+          <Divider orientation="left">Recipients (To / CC / BCC)</Divider>
+          <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>
+            List order is the send sequence. Pick To, CC, or BCC for each person.
+          </Text>
           <Form.List name="recipients">
             {(fields, { add, remove }) => (
               <>
-                {fields.map((field) => (
+                {fields.map((field, index) => (
                   <Row key={field.key} gutter={8} align="middle" style={{ marginBottom: 8 }}>
-                    <Col xs={24} md={8}>
+                    <Col xs={24} sm={8}>
                       <Form.Item
                         {...field}
                         name={[field.name, "email"]}
                         rules={[
-                          { required: true, message: "Email" },
-                          { type: "email", message: "Valid email" },
+                          { required: true, message: "Email required" },
+                          { type: "email", message: "Enter a valid email" },
                         ]}
                         style={{ marginBottom: 0 }}
                       >
                         <Input placeholder="email@company.com" />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} md={5}>
+                    <Col xs={12} sm={5}>
                       <Form.Item {...field} name={[field.name, "name"]} style={{ marginBottom: 0 }}>
                         <Input placeholder="Name (optional)" />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} md={4}>
+                    <Col xs={12} sm={4}>
                       <Form.Item {...field} name={[field.name, "type"]} style={{ marginBottom: 0 }}>
                         <Select
                           options={[
@@ -491,19 +527,40 @@ export default function AutoVehicleTrip() {
                         />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} md={3}>
-                      <Form.Item
-                        {...field}
-                        name={[field.name, "sortOrder"]}
-                        style={{ marginBottom: 0 }}
-                      >
-                        <InputNumber placeholder="Order" style={{ width: "100%" }} />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={12} md={4}>
-                      <Button danger block onClick={() => remove(field.name)}>
-                        Remove
-                      </Button>
+                    <Col xs={24} sm={7}>
+                      <Space wrap>
+                        <Button
+                          size="small"
+                          icon={<ArrowUpOutlined />}
+                          disabled={index === 0}
+                          onClick={() =>
+                            form.setFieldsValue({
+                              recipients: moveListItem(
+                                form.getFieldValue("recipients") || [],
+                                index,
+                                index - 1
+                              ),
+                            })
+                          }
+                        />
+                        <Button
+                          size="small"
+                          icon={<ArrowDownOutlined />}
+                          disabled={index === fields.length - 1}
+                          onClick={() =>
+                            form.setFieldsValue({
+                              recipients: moveListItem(
+                                form.getFieldValue("recipients") || [],
+                                index,
+                                index + 1
+                              ),
+                            })
+                          }
+                        />
+                        <Button size="small" danger onClick={() => remove(field.name)}>
+                          Remove
+                        </Button>
+                      </Space>
                     </Col>
                   </Row>
                 ))}
