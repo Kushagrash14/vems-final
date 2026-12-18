@@ -41,10 +41,79 @@ function groupRecipientEmails(recipients = []) {
   return { to, cc, bcc };
 }
 
+function dedupeVehicles(list = []) {
+  const seen = new Set();
+  const out = [];
+  for (const v of list) {
+    const key = String(v.vehicleNumber || "")
+      .replace(/\s+/g, "")
+      .toUpperCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+  }
+  return out;
+}
+
+/**
+ * Count non-cancelled trips for vehicles on one IST calendar day.
+ * Uses Asia/Kolkata date string so timezone boundary bugs don't zero the count.
+ */
+async function countTripsByVehicleForDay(vehicleIds, reportYmd) {
+  const tripCounts = new Map();
+  if (!vehicleIds.length) return tripCounts;
+
+  const fromDate = istDayBoundary(reportYmd, false);
+  const toDate = istDayBoundary(reportYmd, true);
+  const day = String(reportYmd).slice(0, 10);
+
+  const agg = await Trip.aggregate([
+    {
+      $match: {
+        vehicleId: { $in: vehicleIds },
+        tripState: { $nin: ["CANCELLED"] },
+      },
+    },
+    {
+      $addFields: {
+        effectiveAt: {
+          $ifNull: ["$startedAt", { $ifNull: ["$createdAt", "$updatedAt"] }],
+        },
+      },
+    },
+    {
+      $addFields: {
+        tripDayIst: {
+          $dateToString: {
+            format: "%Y-%m-%d",
+            date: "$effectiveAt",
+            timezone: APP_TZ,
+          },
+        },
+      },
+    },
+    {
+      $match: {
+        $or: [
+          { tripDayIst: day },
+          { effectiveAt: { $gte: fromDate, $lte: toDate } },
+        ],
+      },
+    },
+    { $group: { _id: "$vehicleId", trips: { $sum: 1 } } },
+  ]);
+
+  for (const row of agg) {
+    tripCounts.set(String(row._id), row.trips);
+  }
+  return tripCounts;
+}
+
 /**
  * Build one plant section: owned internal vehicles + trip counts for IST day.
- * Reason only when vehicle missing from VEMS (shouldn't happen for owned list).
- * No forced maintenance text — field nahi hai.
+ * If no owned vehicles, fall back to internal vehicles that ran trips
+ * from/to this plant on that day (so unassigned ownerFactoryId still shows).
+ * Reason stays blank unless we invent nothing — no forced maintenance text.
  */
 async function buildPlantSection(plant, reportYmd) {
   const factoryId = plant.factoryId?._id || plant.factoryId;
@@ -66,11 +135,12 @@ async function buildPlantSection(plant, reportYmd) {
     String(plant.sectionTitle || "").trim() ||
     `INTERUNIT VEHICLES DETAILS (${factory?.name || factory?.location || "PLANT"})`;
 
+  const fid = new mongoose.Types.ObjectId(factoryId);
+  const day = String(reportYmd).slice(0, 10);
   const fromDate = istDayBoundary(reportYmd, false);
   const toDate = istDayBoundary(reportYmd, true);
-  const fid = new mongoose.Types.ObjectId(factoryId);
 
-  const vehicles = await Vehicle.find({
+  let vehicles = await Vehicle.find({
     ownerFactoryId: fid,
     type: "internal",
     isActive: { $ne: false },
@@ -80,34 +150,63 @@ async function buildPlantSection(plant, reportYmd) {
     .sort({ vehicleNumber: 1 })
     .lean();
 
-  const vehicleIds = vehicles.map((v) => v._id);
-  const tripCounts = new Map();
-
-  if (vehicleIds.length) {
-    const agg = await Trip.aggregate([
+  // Fallback: plant has no owned vehicles — still list internal vehicles that
+  // actually moved from/to this plant on the report day.
+  if (!vehicles.length) {
+    const activeIds = await Trip.aggregate([
       {
         $match: {
-          vehicleId: { $in: vehicleIds },
-          tripState: { $ne: "CANCELLED" },
+          tripState: { $nin: ["CANCELLED"] },
+          type: "internal_transfer",
+          $or: [{ sourceFactoryId: fid }, { destinationFactoryId: fid }],
         },
       },
       {
         $addFields: {
-          tripDay: { $ifNull: ["$startedAt", "$createdAt"] },
+          effectiveAt: {
+            $ifNull: ["$startedAt", { $ifNull: ["$createdAt", "$updatedAt"] }],
+          },
+        },
+      },
+      {
+        $addFields: {
+          tripDayIst: {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$effectiveAt",
+              timezone: APP_TZ,
+            },
+          },
         },
       },
       {
         $match: {
-          tripDay: { $gte: fromDate, $lte: toDate },
+          $or: [
+            { tripDayIst: day },
+            { effectiveAt: { $gte: fromDate, $lte: toDate } },
+          ],
         },
       },
-      { $group: { _id: "$vehicleId", trips: { $sum: 1 } } },
+      { $group: { _id: "$vehicleId" } },
     ]);
 
-    for (const row of agg) {
-      tripCounts.set(String(row._id), row.trips);
+    const ids = activeIds.map((r) => r._id).filter(Boolean);
+    if (ids.length) {
+      vehicles = await Vehicle.find({
+        _id: { $in: ids },
+        type: "internal",
+        isActive: { $ne: false },
+      })
+        .populate("driverId", "driverName")
+        .select("vehicleNumber driverId driverName")
+        .sort({ vehicleNumber: 1 })
+        .lean();
     }
   }
+
+  vehicles = dedupeVehicles(vehicles);
+  const vehicleIds = vehicles.map((v) => v._id);
+  const tripCounts = await countTripsByVehicleForDay(vehicleIds, reportYmd);
 
   const rows = vehicles.map((v) => {
     const tripCount = tripCounts.get(String(v._id)) || 0;
