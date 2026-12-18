@@ -11,10 +11,12 @@ import { createAdmin } from "../seed/createAdmin.js";
 import errorMiddleware from "../middleware/Asynct-handler/errorMiddleware.js";
 import { isAuthenticated } from "../middleware/isAuth/isAuthenticated.js";
 import { startDelayCron } from "../services/crone/delayAlertCron.js";
+import { startAutoVehicleTripCron } from "../services/crone/autoVehicleTripCron.js";
 
 import connectDB from "../db/config/db.config.js";
 await connectDB(); 
 startDelayCron();
+startAutoVehicleTripCron();
 
 // createAdmin(); 
 
@@ -25,6 +27,7 @@ import indexRoutes from "../routes/index.routes.js";
 import vehicleRoutes from "../routes/vehicle.routes.js";
 import tripRoutes from "../routes/trip.routes.js";
 import customerRoutes from "../routes/customer.routes.js";
+import autoVehicleTripRoutes from "../routes/autoVehicleTrip.routes.js";
 import analyticsRoutes from "../routes/analytics.route.js";
 import settingsRoutes from "../controllers/settings.controller.js";
 import {versionCheckMiddleware} from "../middleware/Version-Checker/version.js";
@@ -85,6 +88,7 @@ app.use("/api", indexRoutes);
 app.use("/api", vehicleRoutes);
 app.use("/api", tripRoutes);
 app.use("/api", customerRoutes);
+app.use("/api", autoVehicleTripRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use(errorMiddleware);

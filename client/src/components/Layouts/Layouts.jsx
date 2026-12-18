@@ -10,6 +10,7 @@ import {
   UserOutlined,
   LogoutOutlined,
   DownOutlined,
+  MailOutlined,
 } from "@ant-design/icons";
 import api from "../../../services/API/Api/api";
 import { useDashboard } from "../../Global/Dashboard-Context/DashboardProvider";
@@ -67,8 +68,12 @@ const getNavItems = (user) => {
       ],
     },
     { id: "vehicles", label: "Vehicles", icon: <CarOutlined /> },
+    { id: "manageCustomers", label: "Manage Customers", icon: <ShopOutlined /> },
     ...(user?.isSystemAdmin
-      ? [{ id: "manageTrips", label: "Manage Trips", icon: <CarOutlined /> }]
+      ? [
+          { id: "autoVehicleTrip", label: "Auto Vehicle Trip", icon: <MailOutlined /> },
+          { id: "manageTrips", label: "Manage Trips", icon: <CarOutlined /> },
+        ]
       : []),
     {
       id: "settings",
