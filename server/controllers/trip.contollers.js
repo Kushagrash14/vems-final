@@ -4265,9 +4265,18 @@ export const getDownloadTrips = async (req, res) => {
     const fName = (id) => (id ? factoryNameById.get(String(id)) || "" : "");
 
     /* ════════════════════════════════════════════════════════════
-       BUILD WORKBOOK
+       BUILD WORKBOOK (STREAMING)
     ════════════════════════════════════════════════════════════ */
-    const wb = new ExcelJS.Workbook();
+    const scope = factoryDoc?.name ? slug(factoryDoc.name) : "All-Locations";
+    const dayFrom = ymdIST(fromDate || new Date());
+    const dayTo   = ymdIST(toDate   || new Date());
+    const range   = dayFrom === dayTo ? dayTo : `${dayFrom}_to_${dayTo}`;
+    const filename = `closed-trips-${scope}-${range}.xlsx`;
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+
+    const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true });
     wb.creator = "Fleet Management System";
     wb.created = new Date();
 
@@ -4331,6 +4340,7 @@ export const getDownloadTrips = async (req, res) => {
     });
     styleHeader(labelRow1, COLORS.headerBg, COLORS.headerFg);
     labelRow1.height = 22;
+    labelRow1.commit();
 
     const headerRow1 = wsDetail.addRow([
       "Trip ID", "Vehicle No.", "Purpose",
@@ -4342,6 +4352,7 @@ export const getDownloadTrips = async (req, res) => {
     ]);
     styleHeader(headerRow1, COLORS.colHeaderBg, COLORS.colHeaderFg);
     headerRow1.height = 32;
+    headerRow1.commit();
 
     /* ── Sheet 2: Event Log — every history event with its real timestamp ── */
     const wsLog = wb.addWorksheet("Event Log", {
@@ -4374,6 +4385,7 @@ export const getDownloadTrips = async (req, res) => {
     ]);
     styleHeader(logHeaderRow, COLORS.headerBg, COLORS.headerFg);
     logHeaderRow.height = 24;
+    logHeaderRow.commit();
 
     /* ── Sheet 3: Summary ── */
     const wsSummary = wb.addWorksheet("Summary");
@@ -4520,6 +4532,7 @@ export const getDownloadTrips = async (req, res) => {
           dataRow.height = 18;
           if (isCancelled) dataRow.getCell(6).font = { bold: true, color: { argb: "FFDC2626" }, name: "Arial", size: 9 };
           if (mIdx === 0) dataRow.getCell(1).font = { bold: true, name: "Arial", size: 9 };
+          dataRow.commit();
         });
 
         /* ── Event Log: one row per event of this segment ── */
@@ -4561,6 +4574,7 @@ export const getDownloadTrips = async (req, res) => {
             logRow.getCell(13).font = { bold: true, name: "Arial", size: 9 };
             logRow.getCell(14).font = { bold: true, name: "Arial", size: 9 };
           }
+          logRow.commit();
         });
       });
     } // end trips loop
@@ -4630,18 +4644,12 @@ export const getDownloadTrips = async (req, res) => {
       });
 
     /* ════════════════════════════════════════════════════════════
-       STREAM RESPONSE — file name carries the factory (or "All-Locations")
+       FINALIZE STREAM
     ════════════════════════════════════════════════════════════ */
-    const scope = factoryDoc?.name ? slug(factoryDoc.name) : "All-Locations";
-    const dayFrom = ymdIST(fromDate || new Date());
-    const dayTo   = ymdIST(toDate   || new Date());
-    const range   = dayFrom === dayTo ? dayTo : `${dayFrom}_to_${dayTo}`;
-    const filename = `closed-trips-${scope}-${range}.xlsx`;
-
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-
-    await wb.xlsx.write(res);
+    await wsDetail.commit();
+    await wsLog.commit();
+    await wsSummary.commit();
+    await wb.commit();
     return res.end();
 
   } catch (error) {
