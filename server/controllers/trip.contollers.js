@@ -4202,22 +4202,45 @@ export const getDownloadTrips = async (req, res) => {
     if (fromDate) dateFilter.$gte = fromDate;
     if (toDate)   dateFilter.$lte = toDate;
 
-    const trips = await Trip.aggregate([
-      {
-        $match: {
-          tripState: { $in: ["CLOSED", "CANCELLED"] },
-          ...(Object.keys(dateFilter).length && { updatedAt: dateFilter }),
-          ...(factoryId && {
-            $or: [{ sourceFactoryId: factoryId }, { destinationFactoryId: factoryId }],
-          }),
-        },
-      },
-      { $lookup: { from: "vehicles", localField: "vehicleId", foreignField: "_id", as: "vehicle" } },
-      { $unwind: { path: "$vehicle", preserveNullAndEmptyArrays: false } },
-      { $lookup: { from: "drivers", localField: "driverId", foreignField: "_id", as: "driver" } },
-      { $unwind: { path: "$driver", preserveNullAndEmptyArrays: true } },
-      { $sort: { updatedAt: -1 } },
+    const t0 = Date.now();
+    const tripFilter = {
+      tripState: { $in: ["CLOSED", "CANCELLED"] },
+      ...(Object.keys(dateFilter).length && { updatedAt: dateFilter }),
+      ...(factoryId && {
+        $or: [{ sourceFactoryId: factoryId }, { destinationFactoryId: factoryId }],
+      }),
+    };
+
+    const rawTrips = await Trip.find(tripFilter)
+      .select("type subType tripState startedAt updatedAt materials externalSource externalDestination sourceFactoryId destinationFactoryId vehicleId driverId purpose reason tripHistory")
+      .sort({ updatedAt: -1 })
+      .lean();
+    const tTrips = Date.now();
+
+    if (!rawTrips.length) {
+      return res.status(404).json({ message: "No trips found for the given range." });
+    }
+
+    const VehicleModel = mongoose.model("Vehicle");
+    const DriverModel = mongoose.model("Driver");
+    const vIds = [...new Set(rawTrips.map((t) => t.vehicleId).filter(Boolean))];
+    const dIds = [...new Set(rawTrips.map((t) => t.driverId).filter(Boolean))];
+
+    const [vehicleDocs, driverDocs] = await Promise.all([
+      vIds.length ? VehicleModel.find({ _id: { $in: vIds } }).select("vehicleNumber type typeOfVehicle PUCExpiry transporterName").lean() : [],
+      dIds.length ? DriverModel.find({ _id: { $in: dIds } }).select("driverName driverContact driverIdType driverIdNumber licenseNumber").lean() : [],
     ]);
+    const vehicleById = new Map(vehicleDocs.map((v) => [String(v._id), v]));
+    const driverById = new Map(driverDocs.map((d) => [String(d._id), d]));
+
+    const trips = rawTrips
+      .map((t) => ({
+        ...t,
+        vehicle: vehicleById.get(String(t.vehicleId)) || null,
+        driver: driverById.get(String(t.driverId)) || null,
+      }))
+      .filter((t) => t.vehicle);
+    const tLookups = Date.now();
 
     if (!trips.length) {
       return res.status(404).json({ message: "No trips found for the given range." });
@@ -4229,6 +4252,8 @@ export const getDownloadTrips = async (req, res) => {
       .find({ tripId: { $in: tripIds } })
       .sort({ tripId: 1, segmentNumber: 1 })
       .lean();
+    const tSegments = Date.now();
+    console.log(`[getDownloadTrips] count=${trips.length} tripsMs=${tTrips - t0} lookupsMs=${tLookups - tTrips} segmentsMs=${tSegments - tLookups}`);
 
     const segmentsByTrip = new Map();
     for (const seg of rawSegments) {
