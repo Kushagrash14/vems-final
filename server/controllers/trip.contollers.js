@@ -4518,7 +4518,7 @@ export const getDownloadTrips = async (req, res) => {
             mat?.customer      || "",
           ]);
           dataRow.height = 18;
-          styleRow(dataRow, bgHex);
+          if (isCancelled) dataRow.getCell(6).font = { bold: true, color: { argb: "FFDC2626" }, name: "Arial", size: 9 };
           if (mIdx === 0) dataRow.getCell(1).font = { bold: true, name: "Arial", size: 9 };
         });
 
@@ -4557,7 +4557,6 @@ export const getDownloadTrips = async (req, res) => {
             fmtDT(ev.timestamp),
           ]);
           logRow.height = 16;
-          styleRow(logRow, rc ? COLORS.routeChangeBg : evIdx % 2 === 0 ? COLORS.white : COLORS.evenRowBg);
           if (isRouteChange(ev)) {
             logRow.getCell(13).font = { bold: true, name: "Arial", size: 9 };
             logRow.getCell(14).font = { bold: true, name: "Arial", size: 9 };
