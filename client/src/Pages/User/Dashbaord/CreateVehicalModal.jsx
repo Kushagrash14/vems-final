@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import api from "../../../../services/API/Api/api";
-import { fetchCustomCustomers, mergeDropdownList } from "../../../utils/customersApi";
 import {
   Modal, Form, Input, Select, AutoComplete, Switch,
   Button, Tag, Alert, DatePicker, Row, Col, Space,
@@ -264,7 +263,54 @@ function Section({ icon, title, subtitle, theme, found, foundMsg, children }) {
 }
 
 // ─── Sticky, big, pattern-recognizable mode switcher ───────────────────────────
-function ModeSwitcher({ active, setActive, showExternal, hasDraft }) {
+const BHIWADI_PG_VEHICLES = new Set([
+  "RJ40GA8115",
+  "RJ40GA8116",
+  "RJ40GA8117",
+  "RJ40GA8118",
+  "RJ40GA7226",
+  "RJ40GA7227",
+  "RJ40GA7228",
+  "RJ40GA6718",
+]);
+
+function ModeSwitcher({ active, setActive, showExternal, hasDraft, isBhiwadi, bhiwadiTab, onSelectBhiwadiTab }) {
+  if (isBhiwadi) {
+    const bhiwadiModes = [
+      { key: "pg",          label: "PG",          sub: "PG own vehicles",     icon: <BankOutlined style={{ fontSize: 19 }} />,  theme: THEME.internal },
+      { key: "transporter", label: "TRANSPORTER", sub: "Transporter vehicle", icon: <TruckOutlined style={{ fontSize: 19 }} />, theme: THEME.external },
+      { key: "supplier",    label: "SUPPLIER",    sub: "Supplier vehicle",    icon: <TruckOutlined style={{ fontSize: 19 }} />, theme: THEME.external },
+    ].filter((m) => m.key === "pg" || showExternal);
+
+    return (
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        {bhiwadiModes.map((m) => {
+          const isActive = bhiwadiTab === m.key;
+          return (
+            <button
+              key={m.key}
+              onClick={() => onSelectBhiwadiTab(m.key)}
+              style={{
+                flex: 1, cursor: "pointer", border: "none", borderRadius: 13, padding: "9px 12px",
+                display: "flex", alignItems: "center", gap: 10,
+                background: isActive ? m.theme.grad : "#f3f4f6",
+                color: isActive ? "#fff" : "#374151",
+                boxShadow: isActive ? `0 6px 16px ${m.theme.border}66` : "none",
+                transition: "all .15s",
+              }}
+            >
+              <div style={{ width: 32, height: 32, borderRadius: 10, background: isActive ? "rgba(255,255,255,.22)" : "#e5e7eb", display: "flex", alignItems: "center", justifyContent: "center" }}>{m.icon}</div>
+              <div style={{ textAlign: "left" }}>
+                <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 0.3 }}>{m.label}</div>
+                <div style={{ fontSize: 10.5, opacity: isActive ? 0.85 : 0.65, fontWeight: 500 }}>{m.sub}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   const modes = [
     { key: "internal", label: "INTERNAL", sub: "Plant → Plant transfer", icon: <BankOutlined style={{ fontSize: 19 }} />, theme: THEME.internal },
     { key: "external", label: "EXTERNAL", sub: "Gate entry / check-in", icon: <TruckOutlined style={{ fontSize: 19 }} />, theme: THEME.external },
@@ -317,24 +363,6 @@ function ModeSwitcher({ active, setActive, showExternal, hasDraft }) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdit = null }) {
-  const [customCustomers, setCustomCustomers] = useState([]);
-  useEffect(() => {
-    if (!open) return;
-    fetchCustomCustomers().then(setCustomCustomers);
-  }, [open]);
-
-  const customerOpts = useMemo(
-    () => mergeDropdownList(CUSTOMER, customCustomers, "customer").map((c) => ({ value: c.v, label: c.l })),
-    [customCustomers]
-  );
-  const supplierOpts = useMemo(
-    () => mergeDropdownList(SUPPLIERS, customCustomers, "supplier").map((s) => ({ value: s.v, label: s.l })),
-    [customCustomers]
-  );
-  const allSourceOpts = useMemo(
-    () => mergeDropdownList([...CUSTOMER, ...SUPPLIERS], customCustomers).map((o) => ({ value: o.v, label: o.l })),
-    [customCustomers]
-  );
   const isEditMode = !!tripToEdit;
   const { user } = useUser();
   const isIsIntraPlant = user.factory?.isIntraMovementAllowed || false;
@@ -347,7 +375,14 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
   const [messageApi, contextHolder] = message.useMessage();
   const deviceInfo = getDeviceInfo();
 
+  const isBhiwadi = ["BHIWADI", "KAROLI"].includes((user?.factory?.location || user?.location || "").toUpperCase());
   const [activeTab, setActiveTab] = useState(() => (workLocation === "atGate" ? lsGet(LS_TAB, "external") : lsGet(LS_TAB, "internal")));
+  const [bhiwadiTab, setBhiwadiTab] = useState(() => (workLocation === "atGate" ? "transporter" : "pg"));
+
+  const handleSelectBhiwadiTab = (key) => {
+    setBhiwadiTab(key);
+    setActiveTab(key === "pg" ? "internal" : "external");
+  };
   const [factories, setFactories] = useState([]);
   const [fetchingFactories, setFF] = useState(false);
   const [siteBlocks, setSiteBlocks] = useState([]);
@@ -396,6 +431,16 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
   }, [checkDraft, isEditMode]);
 
   useEffect(() => { lsSet(LS_TAB, activeTab); }, [activeTab]);
+
+  useEffect(() => {
+    if (!isBhiwadi) return;
+    const currentVeh = activeTab === "internal" ? internalForm.vehicleNumber : externalForm.vehicleNumber;
+    const cleaned = cleanVehicleNumber(currentVeh || "");
+    if (BHIWADI_PG_VEHICLES.has(cleaned) && bhiwadiTab !== "pg") {
+      setBhiwadiTab("pg");
+      setActiveTab("internal");
+    }
+  }, [isBhiwadi, activeTab, bhiwadiTab, internalForm.vehicleNumber, externalForm.vehicleNumber]);
 
   useEffect(() => {
     if (!open) return;
@@ -923,7 +968,7 @@ const factoryFilterOption = (input, option) => {
         <Row gutter={10}>
           <Col xs={24} sm={8}>
             <Form.Item  layout="vertical" label={lbl("Supplier", true)} validateStatus={errors.supplier ? "error" : undefined} help={errors.supplier} style={{ marginBottom: 11 }}>
-              <Select mode="tags" showSearch style={{ width: "100%" }} placeholder="Search or enter supplier" value={form.supplier ? [form.supplier] : []} onChange={(value) => onChange("supplier", value[0] || "")} options={supplierOpts} />
+              <Select mode="tags" showSearch style={{ width: "100%" }} placeholder="Search or enter supplier" value={form.supplier ? [form.supplier] : []} onChange={(value) => onChange("supplier", value[0] || "")} options={SUPPLIER_OPTS} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={8}>{renderTextField(form, onChange, "material", "Material Name", { required: true, placeholder: "Enter material name" })}</Col>
@@ -939,7 +984,7 @@ const factoryFilterOption = (input, option) => {
     if (form.materialType === "FG") return (
       <>
         <Row gutter={10}>
-          <Col xs={24} sm={12}>{renderSelectField(form, onChange, "customer", "Customer", customerOpts, true)}</Col>
+          <Col xs={24} sm={12}>{renderSelectField(form, onChange, "customer", "Customer", CUSTOMER_OPTS, true)}</Col>
           <Col xs={24} sm={12}>{renderTextField(form, onChange, "invoiceNo", "Invoice Number", { placeholder: "Enter invoice number" })}</Col>
         </Row>
         <Row gutter={10}>
@@ -1056,7 +1101,7 @@ const factoryFilterOption = (input, option) => {
           <Col xs={24} sm={8}>
             <Form.Item layout="vertical" label={lbl("Source Factory", true)} validateStatus={errors.source ? "error" : undefined} help={errors.source} style={{ marginBottom: 11 }}>
               <AutoComplete
-                value={externalForm.source || ""} placeholder="Source Factory" options={allSourceOpts} style={{ width: "100%" }}
+                value={externalForm.source || ""} placeholder="Source Factory" options={ALL_SOURCE_OPTS} style={{ width: "100%" }}
                 filterOption={(inputValue, option) => option.label.toLowerCase().includes(inputValue.toLowerCase())}
                 onChange={(val) => setExternal("source", val)}
               />
@@ -1118,7 +1163,15 @@ const factoryFilterOption = (input, option) => {
         <div style={{ padding: "10px 8px 4px", maxHeight: "70vh", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "#cbd5e1 #f1f5f9" }}>
           {contextHolder}
           <div className="veh-sticky-switcher">
-            <ModeSwitcher active={activeTab} setActive={setActiveTab} showExternal={showExternal} hasDraft={hasDraft} />
+            <ModeSwitcher
+              active={activeTab}
+              setActive={setActiveTab}
+              showExternal={showExternal}
+              hasDraft={hasDraft}
+              isBhiwadi={isBhiwadi}
+              bhiwadiTab={bhiwadiTab}
+              onSelectBhiwadiTab={handleSelectBhiwadiTab}
+            />
           </div>
           {activeTab === "internal" ? renderInternal() : showExternal && renderExternal()}
         </div>
