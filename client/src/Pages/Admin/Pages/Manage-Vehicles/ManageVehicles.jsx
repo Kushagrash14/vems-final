@@ -1,6 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import dayjs from "dayjs";
-import api from "../../../../../services/API/Api/api"; // adjust path as needed
+import api from "../../../../../services/API/Api/api";
+import { useUser } from "../../../../Global/User-Context/UserContext";
+
+const DEFAULT_PG_VEHICLES = [
+  "RJ40GA8115", "RJ40GA8116", "RJ40GA8117", "RJ40GA8118",
+  "RJ40GA7226", "RJ40GA7227", "RJ40GA7228", "RJ40GA6718",
+];
+const PG_VEHICLES_KEY = "vems_pg_vehicles"; // adjust path as needed
 import {
   Affix,
   Card,
@@ -79,6 +86,42 @@ function pucStatus(expiry) {
 }
 
 export default function ManageVehicles() {
+  const { user } = useUser();
+  const isSystemAdmin = !!user?.isSystemAdmin;
+  const [pgInput, setPgInput] = useState("");
+  const [customPgVehicles, setCustomPgVehicles] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PG_VEHICLES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const allPgVehicles = [...new Set([...DEFAULT_PG_VEHICLES, ...customPgVehicles])];
+
+  const handleAddPgVehicle = () => {
+    const cleaned = pgInput.replace(/[-\s]/g, "").toUpperCase();
+    if (!cleaned) return;
+    if (allPgVehicles.includes(cleaned)) {
+      message.warning(`${cleaned} is already in PG Vehicles list`);
+      return;
+    }
+    const updated = [...customPgVehicles, cleaned];
+    setCustomPgVehicles(updated);
+    localStorage.setItem(PG_VEHICLES_KEY, JSON.stringify(updated));
+    setPgInput("");
+    message.success(`${cleaned} added to PG Vehicles`);
+  };
+
+  const handleRemovePgVehicle = (veh) => {
+    const updated = customPgVehicles.filter((v) => v !== veh);
+    setCustomPgVehicles(updated);
+    localStorage.setItem(PG_VEHICLES_KEY, JSON.stringify(updated));
+    message.success(`${veh} removed`);
+  };
+
   // ── vehicle list state ──
   const [vehicles,   setVehicles]   = useState([]);
   const [page,       setPage]       = useState(1);
@@ -507,6 +550,41 @@ export default function ManageVehicles() {
           </Row>
         </Form>
       </Modal>
+
+      {isSystemAdmin && (
+        <Card
+          title="PG Vehicles (Auto-Select PG — System Admin Only)"
+          style={{ marginTop: 16 }}
+        >
+          <Space style={{ marginBottom: 12 }} wrap>
+            <Input
+              placeholder="Enter Vehicle Number (e.g. RJ40GA9999)"
+              value={pgInput}
+              onChange={(e) => setPgInput(e.target.value)}
+              onPressEnter={handleAddPgVehicle}
+              style={{ width: 260 }}
+            />
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleAddPgVehicle}>
+              Add PG Vehicle
+            </Button>
+          </Space>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {allPgVehicles.map((veh) => {
+              const isDefault = DEFAULT_PG_VEHICLES.includes(veh);
+              return (
+                <Tag
+                  key={veh}
+                  color={isDefault ? "blue" : "purple"}
+                  closable={!isDefault}
+                  onClose={() => handleRemovePgVehicle(veh)}
+                >
+                  {veh}
+                </Tag>
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
