@@ -263,54 +263,7 @@ function Section({ icon, title, subtitle, theme, found, foundMsg, children }) {
 }
 
 // ─── Sticky, big, pattern-recognizable mode switcher ───────────────────────────
-const BHIWADI_PG_VEHICLES = new Set([
-  "RJ40GA8115",
-  "RJ40GA8116",
-  "RJ40GA8117",
-  "RJ40GA8118",
-  "RJ40GA7226",
-  "RJ40GA7227",
-  "RJ40GA7228",
-  "RJ40GA6718",
-]);
-
-function ModeSwitcher({ active, setActive, showExternal, hasDraft, isBhiwadi, bhiwadiTab, onSelectBhiwadiTab }) {
-  if (isBhiwadi) {
-    const bhiwadiModes = [
-      { key: "pg",          label: "PG",          sub: "PG own vehicles",     icon: <BankOutlined style={{ fontSize: 19 }} />,  theme: THEME.internal },
-      { key: "transporter", label: "TRANSPORTER", sub: "Transporter vehicle", icon: <TruckOutlined style={{ fontSize: 19 }} />, theme: THEME.external },
-      { key: "supplier",    label: "SUPPLIER",    sub: "Supplier vehicle",    icon: <TruckOutlined style={{ fontSize: 19 }} />, theme: THEME.external },
-    ].filter((m) => m.key === "pg" || showExternal);
-
-    return (
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        {bhiwadiModes.map((m) => {
-          const isActive = bhiwadiTab === m.key;
-          return (
-            <button
-              key={m.key}
-              onClick={() => onSelectBhiwadiTab(m.key)}
-              style={{
-                flex: 1, cursor: "pointer", border: "none", borderRadius: 13, padding: "9px 12px",
-                display: "flex", alignItems: "center", gap: 10,
-                background: isActive ? m.theme.grad : "#f3f4f6",
-                color: isActive ? "#fff" : "#374151",
-                boxShadow: isActive ? `0 6px 16px ${m.theme.border}66` : "none",
-                transition: "all .15s",
-              }}
-            >
-              <div style={{ width: 32, height: 32, borderRadius: 10, background: isActive ? "rgba(255,255,255,.22)" : "#e5e7eb", display: "flex", alignItems: "center", justifyContent: "center" }}>{m.icon}</div>
-              <div style={{ textAlign: "left" }}>
-                <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 0.3 }}>{m.label}</div>
-                <div style={{ fontSize: 10.5, opacity: isActive ? 0.85 : 0.65, fontWeight: 500 }}>{m.sub}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
+function ModeSwitcher({ active, setActive, showExternal, hasDraft }) {
   const modes = [
     { key: "internal", label: "INTERNAL", sub: "Plant → Plant transfer", icon: <BankOutlined style={{ fontSize: 19 }} />, theme: THEME.internal },
     { key: "external", label: "EXTERNAL", sub: "Gate entry / check-in", icon: <TruckOutlined style={{ fontSize: 19 }} />, theme: THEME.external },
@@ -375,14 +328,7 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
   const [messageApi, contextHolder] = message.useMessage();
   const deviceInfo = getDeviceInfo();
 
-  const isBhiwadi = ["BHIWADI", "KAROLI"].includes((user?.factory?.location || user?.location || "").toUpperCase());
   const [activeTab, setActiveTab] = useState(() => (workLocation === "atGate" ? lsGet(LS_TAB, "external") : lsGet(LS_TAB, "internal")));
-  const [bhiwadiTab, setBhiwadiTab] = useState(() => (workLocation === "atGate" ? "transporter" : "pg"));
-
-  const handleSelectBhiwadiTab = (key) => {
-    setBhiwadiTab(key);
-    setActiveTab(key === "pg" ? "internal" : "external");
-  };
   const [factories, setFactories] = useState([]);
   const [fetchingFactories, setFF] = useState(false);
   const [siteBlocks, setSiteBlocks] = useState([]);
@@ -431,16 +377,6 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
   }, [checkDraft, isEditMode]);
 
   useEffect(() => { lsSet(LS_TAB, activeTab); }, [activeTab]);
-
-  useEffect(() => {
-    if (!isBhiwadi) return;
-    const currentVeh = activeTab === "internal" ? internalForm.vehicleNumber : externalForm.vehicleNumber;
-    const cleaned = cleanVehicleNumber(currentVeh || "");
-    if (BHIWADI_PG_VEHICLES.has(cleaned) && bhiwadiTab !== "pg") {
-      setBhiwadiTab("pg");
-      setActiveTab("internal");
-    }
-  }, [isBhiwadi, activeTab, bhiwadiTab, internalForm.vehicleNumber, externalForm.vehicleNumber]);
 
   useEffect(() => {
     if (!open) return;
@@ -1163,15 +1099,7 @@ const factoryFilterOption = (input, option) => {
         <div style={{ padding: "10px 8px 4px", maxHeight: "70vh", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "#cbd5e1 #f1f5f9" }}>
           {contextHolder}
           <div className="veh-sticky-switcher">
-            <ModeSwitcher
-              active={activeTab}
-              setActive={setActiveTab}
-              showExternal={showExternal}
-              hasDraft={hasDraft}
-              isBhiwadi={isBhiwadi}
-              bhiwadiTab={bhiwadiTab}
-              onSelectBhiwadiTab={handleSelectBhiwadiTab}
-            />
+            <ModeSwitcher active={activeTab} setActive={setActiveTab} showExternal={showExternal} hasDraft={hasDraft} />
           </div>
           {activeTab === "internal" ? renderInternal() : showExternal && renderExternal()}
         </div>
