@@ -4225,18 +4225,10 @@ export const getDownloadTrips = async (req, res) => {
 
     const tripIds = trips.map((t) => t._id);
 
-    const rawSegments = await tripSegment.aggregate([
-      { $match: { tripId: { $in: tripIds } } },
-      { $lookup: { from: "vehicles", localField: "vehicleId", foreignField: "_id", as: "vehicle" } },
-      { $unwind: { path: "$vehicle", preserveNullAndEmptyArrays: true } },
-      { $lookup: { from: "drivers", localField: "driverId", foreignField: "_id", as: "driver" } },
-      { $unwind: { path: "$driver", preserveNullAndEmptyArrays: true } },
-      { $lookup: { from: "factories", localField: "sourceFactoryId", foreignField: "_id", as: "sourceFactory" } },
-      { $unwind: { path: "$sourceFactory", preserveNullAndEmptyArrays: true } },
-      { $lookup: { from: "factories", localField: "destinationFactoryId", foreignField: "_id", as: "destinationFactory" } },
-      { $unwind: { path: "$destinationFactory", preserveNullAndEmptyArrays: true } },
-      { $sort: { tripId: 1, segmentNumber: 1 } },
-    ]);
+    const rawSegments = await tripSegment
+      .find({ tripId: { $in: tripIds } })
+      .sort({ tripId: 1, segmentNumber: 1 })
+      .lean();
 
     const segmentsByTrip = new Map();
     for (const seg of rawSegments) {
@@ -4445,8 +4437,8 @@ export const getDownloadTrips = async (req, res) => {
         const vehicle = seg.vehicle || trip.vehicle || {};
         const driver  = seg.driver  || trip.driver  || {};
 
-        const srcFactory = seg.sourceFactory      || {};
-        const dstFactory = seg.destinationFactory || {};
+        const srcFactory = seg.sourceFactory || (seg.sourceFactoryId ? { name: fName(seg.sourceFactoryId) } : {});
+        const dstFactory = seg.destinationFactory || (seg.destinationFactoryId ? { name: fName(seg.destinationFactoryId) } : {});
 
         // internal factory first, external name only if there is no internal factory.
         // Only the segment's own fields are used: falling back to trip-level
