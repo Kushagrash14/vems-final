@@ -378,10 +378,22 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
   const isBhiwadi = ["BHIWADI", "KAROLI"].includes((user?.factory?.location || user?.location || "").toUpperCase());
   const [activeTab, setActiveTab] = useState(() => (workLocation === "atGate" ? lsGet(LS_TAB, "external") : lsGet(LS_TAB, "internal")));
   const [bhiwadiTab, setBhiwadiTab] = useState(() => (workLocation === "atGate" ? "transporter" : "pg"));
+  const [transporterMode, setTransporterMode] = useState("external");
 
   const handleSelectBhiwadiTab = (key) => {
     setBhiwadiTab(key);
-    setActiveTab(key === "pg" ? "internal" : "external");
+    if (key === "pg") {
+      setActiveTab("internal");
+    } else if (key === "transporter") {
+      setActiveTab(transporterMode);
+    } else {
+      setActiveTab("external");
+    }
+  };
+
+  const handleSelectTransporterMode = (mode) => {
+    setTransporterMode(mode);
+    setActiveTab(mode);
   };
   const [factories, setFactories] = useState([]);
   const [fetchingFactories, setFF] = useState(false);
@@ -689,7 +701,7 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
         await api.post("/new/internal-trip", {
           ...internalForm, vehicleNumber: cleanVehicleNumber(internalForm.vehicleNumber),
           sourceFactoryId: user.factory?._id,
-          ...(isBhiwadi ? { subType: "PG" } : {}),
+          ...(isBhiwadi ? { subType: bhiwadiTab === "transporter" ? "Transporter" : "PG" } : {}),
           source: user.factory?.name || user.factory?._id || "",
           status: "inside_factory",
         });
@@ -1181,6 +1193,33 @@ const factoryFilterOption = (input, option) => {
               bhiwadiTab={bhiwadiTab}
               onSelectBhiwadiTab={handleSelectBhiwadiTab}
             />
+            {isBhiwadi && bhiwadiTab === "transporter" && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+                {[
+                  { key: "external", label: "External" },
+                  { key: "internal", label: "Internal" },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleSelectTransporterMode(opt.key)}
+                    style={{
+                      flex: 1,
+                      padding: "6px 12px",
+                      borderRadius: 8,
+                      border: transporterMode === opt.key ? "1.5px solid #0f766e" : "1px solid #d1d5db",
+                      background: transporterMode === opt.key ? "#f0fdfa" : "#fff",
+                      color: transporterMode === opt.key ? "#0f766e" : "#4b5563",
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           {activeTab === "internal" ? renderInternal() : showExternal && renderExternal()}
         </div>
