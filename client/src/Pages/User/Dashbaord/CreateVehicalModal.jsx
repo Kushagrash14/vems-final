@@ -456,6 +456,7 @@ export default function CreateVehicleModal({ open, onClose, onRefresh, tripToEdi
     } catch {}
     const pgSet = new Set([...BHIWADI_PG_VEHICLES, ...customPg]);
     if (pgSet.has(cleaned) && bhiwadiTab !== "pg") {
+      setInternal((prev) => ({ ...prev, vehicleNumber: currentVeh }));
       setBhiwadiTab("pg");
       setActiveTab("internal");
     }
