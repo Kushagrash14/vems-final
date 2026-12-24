@@ -19,6 +19,7 @@ import {
 } from "antd";
 import {WarningOutlined, } from "@ant-design/icons";
 import CreateVehicleModal from "./CreateVehicalModal.jsx";
+import TripRemarks from "./TripRemarks.jsx";
 import { useQuery } from "@tanstack/react-query";
 import {useUser} from "../../../Global/User-Context/UserContext.jsx";
 import {Truck } from "lucide-react";
@@ -2000,6 +2001,10 @@ export default function VehicleDetailModal({ selectedVehicleId, onClose, onRefre
             <span className="text-[11px] tracking-wide pl-2" > {trip?.reason} </span>
           </div>
         )}
+
+      {trip?._id && (
+        <TripRemarks key={trip._id} tripId={trip._id} remarks={trip.remarks} user={user} />
+      )}
 
       {/* ── Horizontal Trip History Timeline ── */}
       <TripTimeline tripHistory={tripHistory} isIntraPlant={trip?.isIntraPlant} />

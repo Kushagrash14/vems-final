@@ -1,6 +1,7 @@
 import { externalVehicleRegister, getVehicleTrips, getActiveTrip, getTripHistory, getFactoryTrips, getIncomingTrips, createTrip, unloadTrip } from "../controllers/trip.contollers.js";
 import express from "express";
 import { isAuthenticated } from "../middleware/isAuth/isAuthenticated.js";
+import { addTripRemark } from "../controllers/tripRemarks.controller.js";
 import {
     internalVehicleRegister, checkinVehicle, checkoutVehicle, checkoutAndExitVehicle, markArrived,
     completeTrip, markInternalTransferComplete, markLoadCompleteAtDestination, cancelTrip, getClosedTrips,
@@ -17,6 +18,8 @@ import {
 const router = express.Router();
 
 router.use(isAuthenticated);
+
+router.post("/trip/:tripId/remarks", addTripRemark);
 
 router.get("/trip/active/:vehicleNumber", getActiveTrip);
 router.get("/trip/history/:vehicleNumber", getTripHistory);

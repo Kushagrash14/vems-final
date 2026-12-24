@@ -12,6 +12,18 @@
     supplier: String,
   }, { _id: false });
 
+  const remarkSchema = new mongoose.Schema({
+    text: { type: String, required: true, trim: true, maxlength: 1000 },
+    authorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    authorName: { type: String, required: true },
+    department: { type: String, enum: ["Security", "Store", "Dispatch"], required: true },
+    factoryId: { type: mongoose.Schema.Types.ObjectId, ref: "Factory", required: true },
+    factoryName: String,
+    siteName: String,
+    blockName: String,
+    createdAt: { type: Date, default: Date.now, required: true },
+  });
+
   const TripSchema = new mongoose.Schema({
     currentSegment: {
       type: mongoose.Schema.Types.ObjectId,
@@ -102,6 +114,8 @@
     },
 
     materials: [materialSchema],
+
+    remarks: { type: [remarkSchema], default: [] },
 
     startedAt: Date,
     arrivedAt: Date, 

@@ -1,0 +1,113 @@
+.trip-remarks {
+  margin: 6px 0 22px;
+  color: #0f172a;
+}
+
+.trip-remarks__heading,
+.trip-remarks__title,
+.trip-remarks__entry-heading,
+.trip-remarks__author,
+.trip-remarks__composer-heading,
+.trip-remarks__composer-footer,
+.trip-remarks__composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trip-remarks__heading {
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 7px;
+}
+
+.trip-remarks__title { color: #6366f1; }
+.trip-remarks__title h3 {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.trip-remarks__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.trip-remarks .trip-remarks__add {
+  border-color: #c7d2fe;
+  color: #4f46e5;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f8faff;
+  box-shadow: none;
+}
+
+.trip-remarks__panel {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e8ecf4;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+
+.trip-remarks__empty {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px;
+}
+
+.trip-remarks__empty-icon {
+  display: inline-flex;
+  padding: 9px;
+  border-radius: 9px;
+  color: #818cf8;
+  background: #f5f6ff;
+}
+
+.trip-remarks__empty p { margin: 0 0 3px; font-size: 12px; font-weight: 600; color: #64748b; }
+.trip-remarks__empty div > span { font-size: 11px; color: #94a3b8; }
+.trip-remarks__list { max-height: 360px; overflow-y: auto; }
+.trip-remarks__entry { padding: 13px 15px; }
+.trip-remarks__entry + .trip-remarks__entry { border-top: 1px solid #f1f5f9; }
+.trip-remarks__entry-heading { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; row-gap: 5px; }
+.trip-remarks__author { flex-wrap: wrap; }
+.trip-remarks__name { font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.trip-remarks__entry time { font-size: 10px; color: #94a3b8; padding-top: 2px; }
+.trip-remarks__badge { display: inline-flex; padding: 3px 7px; border-radius: 5px; font-size: 9px; line-height: 1.3; font-weight: 700; }
+.trip-remarks__badge--security { background: #eff6ff; color: #2563eb; }
+.trip-remarks__badge--store { background: #ecfdf5; color: #047857; }
+.trip-remarks__badge--dispatch { background: #fff7ed; color: #c2410c; }
+.trip-remarks__location { margin-top: 5px; font-size: 10px; color: #94a3b8; overflow-wrap: anywhere; }
+.trip-remarks__text { margin: 7px 0 0; font-size: 12px; line-height: 1.65; color: #334155; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trip-remarks__composer { padding: 14px 15px; border-bottom: 1px solid #eef2f7; background: #fafbff; }
+.trip-remarks__composer-heading { justify-content: space-between; margin-bottom: 10px; }
+.trip-remarks__composer label { font-size: 11px; font-weight: 600; }
+.trip-remarks__composer label span { color: #94a3b8; font-weight: 400; }
+.trip-remarks__composer textarea { font-size: 12px; }
+.trip-remarks__composer-footer { justify-content: space-between; flex-wrap: wrap; margin-top: 24px; row-gap: 10px; }
+.trip-remarks__composer-footer > span { color: #94a3b8; font-size: 10px; max-width: 230px; }
+.trip-remarks__composer-actions { margin-left: auto; }
+.trip-remarks__composer-actions .ant-btn { font-size: 11px; border-radius: 6px; }
+.trip-remarks__composer-actions .ant-btn-primary { background: #4f46e5; }
+.trip-remarks__error { margin: 8px 0 0; font-size: 11px; color: #dc2626; }
+.trip-remarks__toggle { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; padding: 10px; border: 0; border-top: 1px solid #eef2f7; background: #fafbff; color: #6366f1; font-size: 11px; font-weight: 600; cursor: pointer; }
+.trip-remarks__toggle:hover { background: #eef2ff; }
+.trip-remarks__toggle:focus-visible { outline: 2px solid #6366f1; outline-offset: -3px; }
+
+@media (max-width: 480px) {
+  .trip-remarks__composer, .trip-remarks__entry { padding: 12px; }
+  .trip-remarks__composer-footer > span { max-width: none; width: 100%; }
+}

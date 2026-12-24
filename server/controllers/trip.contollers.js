@@ -2908,6 +2908,7 @@ export const getVehicleTrips = async (req, res) => {
           block: 1,
           sourceFactoryId: 1,
           tripHistory: 1,
+          remarks: 1,
           materials: 1,
           destinationFactory: 1,
           currentFactoryId: 1,
